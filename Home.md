@@ -221,15 +221,27 @@ The long-term vision is for AEGIS to become **the trusted safety infrastructure 
 
 ## 7. Learn More
 
-- **Getting Started** — install, initialize, and run your first evaluation → `[[Getting-Started]]`
-- **Architecture Overview** — pipeline stages, modules, and extension points → `[[Architecture]]`
-- **Configuration Reference** — full schema for profiles, protection levels, and policies → `[[Configuration]]`
-- **Policy & Decisions** — how scores map to `allow`/`label`/`blur`/`block`/`escalate`/`report` → `[[Policy-and-Decisions]]`
-- **Platform Guides** — Web (JavaScript), Android, iOS, and browser-extension integration → `[[Platform-Guides]]`
-- **Metrics & Audit Events** — event schema, sinks, and dashboards → `[[Observability]]`
-- **Privacy & Local-First Design** — what stays on device and what (optionally) doesn't → `[[Privacy]]`
-- **Contributing** — build, test, and contribution workflow → `[[Contributing]]`
-- **FAQ** — common questions and troubleshooting → `[[FAQ]]`
+- [**Getting Started**](https://github.com/AEGIS-INFRA/.github/wiki/Getting-Started) — install, initialize, and run your first evaluation
+- [**How It Works**](https://github.com/AEGIS-INFRA/.github/wiki/How-It-Works) — pipeline stages, components, and data flow
+- [**Configuration Reference**](https://github.com/AEGIS-INFRA/.github/wiki/Configuration) — full schema for profiles, protection levels, and policies
+- [**How To Use**](https://github.com/AEGIS-INFRA/.github/wiki/How-To-Use) — code-first usage and platform examples (Web, Android, iOS)
+- [**End-to-End Examples**](https://github.com/AEGIS-INFRA/.github/wiki/End-to-End-Examples) — complete real-world integration scenarios
+- [**Policy & Decisions**](https://github.com/AEGIS-INFRA/.github/wiki/Policy-Aware-Engine) — how scores map to `allow`/`label`/`blur`/`block`/`escalate`/`report`
+- [**Metrics & Monitoring**](https://github.com/AEGIS-INFRA/.github/wiki/Metrics-and-Monitoring) — event schema, sinks, dashboards, and privacy rules
+- [**FAQ: General**](https://github.com/AEGIS-INFRA/.github/wiki/FAQ-General) — common questions and limitations
+
+**Component deep-dives**
+
+- [**Ad Creative Extraction**](https://github.com/AEGIS-INFRA/.github/wiki/Ad-Creative-Extraction) — detection, access modes, and the `CreativeSnapshot`
+- [**Risk Scoring Framework**](https://github.com/AEGIS-INFRA/.github/wiki/Risk-Scoring-Framework) — the module-host engine, fusion, and thresholding
+- [**Policy-Aware Engine**](https://github.com/AEGIS-INFRA/.github/wiki/Policy-Aware-Engine) — binding decisions, thresholds, ceilings, and overrides
+- [**Preparing and Registering a Module**](https://github.com/AEGIS-INFRA/.github/wiki/Preparing-and-Registering-a-Module) — build, package, and register a detection module
+
+<!-- Not yet written — create these pages or remove the links:
+- Privacy & Local-First Design → [[Privacy]]   (privacy is currently covered in Metrics-and-Monitoring §9)
+- Contributing → [[Contributing]]
+- Platform Guides (standalone) → [[Platform-Guides]]   (currently folded into How-To-Use)
+-->
 
 **Project resources**
 
