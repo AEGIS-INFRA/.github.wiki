@@ -4,7 +4,7 @@
 
 AEGIS CORE is a privacy-first AI safety SDK and policy engine. It helps developers **detect, score, and moderate** harmful, deceptive, or illegal advertising content across websites, Android apps, iOS apps, and browser environments — in real time, with explainable decisions, and with as much processing as possible kept on the user's device.
 
-> AEGIS is **not** a traditional ad blocker. A blocker hides ads. AEGIS evaluates them, and acts only on the ones that are actually harmful, deceptive, illegal, scam, adult, malware, phishing, counterfeit, or misleading — while leaving legitimate content untouched.
+> AEGIS is **not** a traditional ad blocker. A blocker hides ads. AEGIS evaluates them, and acts only on the ones that are actually harmful, deceptive, illegal, scam, adult, malware, phishing, counterfeit, or misleading  while leaving legitimate content untouched.
 
 ---
 
@@ -24,7 +24,7 @@ AEGIS CORE is a privacy-first AI safety SDK and policy engine. It helps develope
 
 AEGIS CORE is the open-source detection and policy engine at the center of the AEGIS platform. You embed it directly into your application, and it inspects advertising and promotional content as that content is rendered or about to be rendered.
 
-For each piece of content, AEGIS produces a **decision** drawn from a fixed, well-defined set:
+For each piece of content, AEGIS produces a **decision** drawn from a fixed, well defined set:
 
 | Decision | Meaning |
 |----------|---------|
@@ -143,7 +143,7 @@ At a high level, AEGIS turns a piece of ad content into a decision through a fix
 
 ```js
 // TODO: replace with the published package name, e.g. "@aegis/core"
-import { Aegis } from "<aegis-sdk-package>";
+import { Aegis } from "@aegis/core";
 
 const aegis = new Aegis({
   targetProfile: "child_safe",      // see config table below
