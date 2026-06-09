@@ -1,4 +1,4 @@
-# How It Works
+
 
 This page describes the AEGIS CORE runtime: how a piece of advertising content travels from the moment it appears on screen to a final enforcement decision, and which components are responsible for each step.
 
