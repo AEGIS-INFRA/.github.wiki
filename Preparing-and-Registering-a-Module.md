@@ -1,4 +1,4 @@
-# Preparing and Registering a Module
+
 
 > **Module engineering guide.** This page shows how to build a detection module from scratch and register it with the [Risk Scoring Framework](#), strictly within the engine's module contract and budgets. The worked example is **adult-content detection**; every step ends with a generalization note so the same process applies to a scam, phishing, gambling, or health-claims module.
 
