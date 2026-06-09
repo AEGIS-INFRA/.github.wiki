@@ -2,7 +2,7 @@
 
 **Ads Enforcement, Governance & Integrity System** | ***Open AI Safety Infrastructure for the Internet***
 
-AEGIS CORE is a privacy-first AI safety SDK and policy engine. It helps developers **detect, score, and moderate** harmful, deceptive, or illegal advertising content across websites, Android apps, iOS apps, and browser environments — in real time, with explainable decisions, and with as much processing as possible kept on the user's device.
+AEGIS CORE is a privacy-first AI safety SDK and policy engine. It helps developers **detect, score, and moderate** harmful, deceptive, or illegal advertising content across websites, Android apps, iOS apps, and browser environments in real time, with explainable decisions, and with as much processing as possible kept on the user's device.
 
 > AEGIS is **not** a traditional ad blocker. A blocker hides ads. AEGIS evaluates them, and acts only on the ones that are actually harmful, deceptive, illegal, scam, adult, malware, phishing, counterfeit, or misleading  while leaving legitimate content untouched.
 
