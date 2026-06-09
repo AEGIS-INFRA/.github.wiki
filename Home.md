@@ -35,7 +35,7 @@ For each piece of content, AEGIS produces a **decision** drawn from a fixed, wel
 | `escalate` | Content is uncertain; route to a secondary reviewer, queue, or stricter pass. |
 | `report` | Content is logged/forwarded to a reporting sink for audit or threat intelligence. |
 
-Every decision is accompanied by a **risk score**, a set of **reason codes**, and an optional **human-readable explanation**. Nothing is a black box: the host application — and, ultimately, the user — can always see *why* AEGIS acted.
+Every decision is accompanied by a **risk score**, a set of **reason codes**, and an optional **human-readable explanation**. Nothing is a black box: the host application  and, ultimately, the user  can always see *why* AEGIS acted.
 
 AEGIS is designed to be **embedded, not hosted**. The default path runs analysis locally on the client device. Network calls to external services are optional and explicit, never silent.
 
@@ -43,7 +43,7 @@ AEGIS is designed to be **embedded, not hosted**. The default path runs analysis
 
 ## 2. What Is AEGIS For?
 
-AEGIS exists so that the developers and operators of the open web — not just the walled gardens — can offer their users protection from harmful advertising.
+AEGIS exists so that the developers and operators of the open web  not just the walled gardens  can offer their users protection from harmful advertising.
 
 Use AEGIS when you want to:
 
@@ -65,7 +65,7 @@ Illegal, deceptive, and harmful online advertising is growing quickly across the
 
 ### The open-web safety gap
 
-Large platforms moderate aggressively — *inside their own ecosystems*. Meta moderates content on Meta. YouTube moderates content on YouTube. But the moment a user steps outside those gardens, that protection disappears. Harmful ads reach people through:
+Large platforms moderate aggressively  *inside their own ecosystems*. Meta moderates content on Meta. YouTube moderates content on YouTube. But the moment a user steps outside those gardens, that protection disappears. Harmful ads reach people through:
 
 - Independent **websites**
 - **Mobile apps** with embedded SDKs
@@ -78,7 +78,7 @@ The result is a structural gap:
 
 > **There is no universal, user-controlled AI safety layer for the open internet** that developers, platforms, and families can directly integrate and manage.
 
-The groups most exposed to this gap are also the ones least able to defend themselves: children and young users, students and researchers, and everyday consumers — along with the schools, families, and enterprises responsible for them.
+The groups most exposed to this gap are also the ones least able to defend themselves: children and young users, students and researchers, and everyday consumers  along with the schools, families, and enterprises responsible for them.
 
 Traditional ad blockers don't close this gap. They operate on coarse blocklists, hide content indiscriminately, offer little explanation, and adapt slowly to new threats. AEGIS targets the *harmful subset* of advertising with AI-powered risk analysis, explains its decisions, and updates faster than static lists can.
 
@@ -86,7 +86,7 @@ Traditional ad blockers don't close this gap. They operate on coarse blocklists,
 
 ## 4. What Design Principles Underlie AEGIS?
 
-These principles are intended to be load-bearing — they shape the API surface, the defaults, and what AEGIS will and won't do.
+These principles are intended to be load-bearing  they shape the API surface, the defaults, and what AEGIS will and won't do.
 
 - **Privacy-first and local-first by default.** Content analysis runs on the client device whenever possible. Sensitive browsing data does not leave the device unless the integrator explicitly opts into a remote service.
 - **Developer-controlled integration.** AEGIS does nothing on its own. The host application decides where it runs, what it inspects, which policies apply, and how decisions are enforced.
@@ -202,7 +202,7 @@ switch (result.decision) {
 
 ## 6. History / Motivation of AEGIS
 
-AEGIS began from a simple observation: the most sophisticated ad-safety systems in the world are owned by the platforms that profit from advertising, and they protect only their own surfaces. Everyone else — independent sites, small app developers, schools, and families — was left to choose between heavy-handed ad blockers that hide everything, or no protection at all.
+AEGIS began from a simple observation: the most sophisticated ad-safety systems in the world are owned by the platforms that profit from advertising, and they protect only their own surfaces. Everyone else  independent sites, small app developers, schools, and families  was left to choose between heavy-handed ad blockers that hide everything, or no protection at all.
 
 Several trends made a dedicated, open safety layer feel both necessary and finally possible:
 
@@ -213,9 +213,9 @@ Several trends made a dedicated, open safety layer feel both necessary and final
 - **On-device AI inference** in modern browsers and mobile runtimes finally makes privacy-first, local-first classification practical.
 - **Demand for transparent AI** and **regulatory focus on online safety and AI accountability** reward systems that can explain and audit their decisions.
 
-The response was an **open-core** design. The detection and policy engine — AEGIS CORE — is open source, so that its moderation logic can be publicly audited and improved, and so that developers can trust what they embed. Commercial enterprise services (managed monitoring, analytics, compliance tooling) and consumer family-protection features build on top of that open foundation rather than hiding it.
+The response was an **open-core** design. The detection and policy engine  AEGIS CORE  is open source, so that its moderation logic can be publicly audited and improved, and so that developers can trust what they embed. Commercial enterprise services (managed monitoring, analytics, compliance tooling) and consumer family-protection features build on top of that open foundation rather than hiding it.
 
-The long-term vision is for AEGIS to become **the trusted safety infrastructure layer for the open internet** — the piece developers, platforms, schools, and families can rely on to protect users from harmful, deceptive, and illegal content, with transparency, privacy, and user control.
+The long-term vision is for AEGIS to become **the trusted safety infrastructure layer for the open internet**  the piece developers, platforms, schools, and families can rely on to protect users from harmful, deceptive, and illegal content, with transparency, privacy, and user control.
 
 ---
 
