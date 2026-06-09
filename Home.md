@@ -221,8 +221,6 @@ The long-term vision is for AEGIS to become **the trusted safety infrastructure 
 
 ## 7. Learn More
 
-> Links below are **placeholders**. Update them with the real wiki and repository URLs once published.
-
 - **Getting Started** — install, initialize, and run your first evaluation → `[[Getting-Started]]`
 - **Architecture Overview** — pipeline stages, modules, and extension points → `[[Architecture]]`
 - **Configuration Reference** — full schema for profiles, protection levels, and policies → `[[Configuration]]`
@@ -235,8 +233,8 @@ The long-term vision is for AEGIS to become **the trusted safety infrastructure 
 
 **Project resources**
 
-- Source & issues: `https://github.com/<org>/<aegis-core-repo>`  *(TODO: real URL)*
-- API documentation: `https://<docs-url>`  *(TODO: real URL)*
+- Source & issues: `https://github.com/AEGIS-INFRA/aegis-core`
+- API documentation: `https://<docs-url>`  *(TODO)*
 - Community / discussion: `<community-channel>`  *(TODO)*
 
 ---
