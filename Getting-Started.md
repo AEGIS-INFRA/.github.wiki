@@ -1,4 +1,3 @@
-# Getting Started
 
 This guide takes you from zero to a working AEGIS CORE integration that scans a sample ad creative and returns a decision. It covers **JavaScript / Web**, **Android / Kotlin**, and **iOS / Swift**.
 
