@@ -1,4 +1,4 @@
-# AEGIS
+![alt](url)# AEGIS
 
 **Ads Enforcement, Governance & Integrity System** | ***Open AI Safety Infrastructure for the Internet***
 
@@ -114,27 +114,8 @@ At a high level, AEGIS turns a piece of ad content into a decision through a fix
 5. **Metrics and audit** — The evaluation emits a structured event (score, decision, reason codes, latency — inputs hashed/redacted as configured) to local logs and any configured sinks.
 6. **Optional monitoring** — If enabled, audit events flow to a centralized dashboard for cross-fleet analytics, alerting, and threat intelligence.
 
-```text
- ad content
-     │
-     ▼
-[1] SDK Integration         ──►  init: targetProfile · protectionLevel · policy
-     │
-     ▼
-[2] Ad Creative Extraction  ──►  text · image · URL/domain · behavior
-     │
-     ▼
-[3] Risk Scoring            ──►  per-category modules (rules · AI · hybrid) → fused risk_score (0.0–1.0) + reason_codes[]
-     │
-     ▼
-[4] Policy-Aware Engine     ──►  policy + protectionLevel  →  allow | label | blur | block | escalate | report
-     │
-     ▼
-[5] Metrics & Audit         ──►  structured event: score · decision · reasons · latency
-     │
-     ▼
-[6] Optional Monitoring     ──►  centralized dashboard · analytics · alerting (if enabled)
-```
+<img  height="700" alt="image" src="https://github.com/user-attachments/assets/86e118f1-7f66-482e-9784-c858f2c63a60" />
+
 
 ### 5.2 A minimal integration (Web / JavaScript)
 
