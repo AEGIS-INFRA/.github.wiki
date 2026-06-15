@@ -1,6 +1,6 @@
 
 
-> **Component deep-dive.** This page expands [How It Works → §4](#) into a full technical reference for the front layer of AEGIS CORE: the subsystem that finds advertising surfaces and turns them into clean, analyzable artifacts for the [Risk Scoring Engine](#).
+> **Component deep-dive.** This page expands [How It Works](#) into a full technical reference for the front layer of AEGIS CORE: the subsystem that finds advertising surfaces and turns them into clean, analyzable artifacts for the [Risk Scoring Engine](#).
 
 Ad Creative Extraction is the foundation of everything downstream. The `RiskScoringEngine` can be excellent at spotting scams, and the `PolicyEngine` can have perfect rules, but both are useless if this layer fails to isolate the creative correctly. **Detection quality bounds the accuracy of the entire pipeline.**
 
