@@ -36,10 +36,10 @@ This separation creates a clean boundary: detection identifies the surface, extr
 
 The extraction layer optimizes for six properties, in tension with one another:
 
-- **Broad recall.** Find ad surfaces in all their shapes — iframes, native cards, overlays, recommendation widgets, video units, canvas surfaces, Shadow DOM components — not just `<iframe>`s.
+- **Broad recall.** Find ad surfaces in all their shapes iframes, native cards, overlays, recommendation widgets, video units, canvas surfaces, Shadow DOM components not just `<iframe>`s.
 - **Explainability.** Every candidate records *why* it looked ad-like (which signals fired, with what weight), so detection is auditable rather than a black box.
 - **Determinism.** The same page state produces the same snapshot, so captures can be replayed, debugged, and tested.
-- **Honest partial extraction.** When the browser blocks full access, capture what's permitted and *say so* — never fail silently or over-capture the page.
+- **Honest partial extraction.** When the browser blocks full access, capture what's permitted and *say so* never fail silently or over-capture the page.
 - **Privacy.** Capture candidate regions, not whole pages; prefer metadata over raw content; keep everything local by default.
 - **Runtime safety.** Do cheap work first; never block rendering, drain battery, or flood the runtime.
 
@@ -76,7 +76,7 @@ All inter-stage communication is typed. Treat these as canonical; the serializat
 
 ### 3.1 `AdCandidate`
 
-A likely advertising or promotional surface found on a page — where it is, why it looked ad-like, how confident detection is, and what access mode applies.
+A likely advertising or promotional surface found on a page where it is, why it looked ad-like, how confident detection is, and what access mode applies.
 
 ```ts
 interface AdCandidate {
@@ -152,7 +152,7 @@ interface CreativeSnapshot {
 }
 ```
 
-The `CreativeSnapshot` is what the `RiskScoringEngine` consumes (its signal extraction layer turns it into a `SignalBundle`). Designing it to be useful to *multiple* consumers — scoring, transparency, QA, research — is deliberate: the snapshot is reusable infrastructure, not tied to one use case.
+The `CreativeSnapshot` is what the `RiskScoringEngine` consumes (its signal extraction layer turns it into a `SignalBundle`). Designing it to be useful to *multiple* consumers scoring, transparency, QA, research is deliberate: the snapshot is reusable infrastructure, not tied to one use case.
 
 ---
 
@@ -191,7 +191,7 @@ There is rarely one selector that says "this is the ad," so detection reasons fr
 
 ### 4.3 Grouping and deduplication
 
-A single ad often spans several nodes — an outer slot wrapper, an `iframe`, a container `div`, an image, a CTA button, and a disclosure label. Emitting each independently makes extraction noisy and expensive. The detector performs **candidate boundary analysis** (bounds overlap, visual quality, text/CTA coverage), runs a **duplicate/stability check**, and either reuses/updates an existing candidate or creates a new one — collapsing the cluster into **one normalized `AdCandidate` per creative**.
+A single ad often spans several nodes an outer slot wrapper, an `iframe`, a container `div`, an image, a CTA button, and a disclosure label. Emitting each independently makes extraction noisy and expensive. The detector performs **candidate boundary analysis** (bounds overlap, visual quality, text/CTA coverage), runs a **duplicate/stability check**, and either reuses/updates an existing candidate or creates a new one collapsing the cluster into **one normalized `AdCandidate` per creative**.
 
 ```mermaid
 flowchart LR
@@ -271,7 +271,7 @@ Partial extraction is acceptable **when explicit**. A snapshot that records "cro
 
 ## 7. Extraction Layer
 
-Once a candidate clears the threshold and its access mode is known, the `CreativeExtractor` converts the `AdCandidate` into a `CreativeSnapshot`. Extraction is deterministic, privacy-aware, and explicit about partial results — it is the normalization step that prepares artifacts for scoring.
+Once a candidate clears the threshold and its access mode is known, the `CreativeExtractor` converts the `AdCandidate` into a `CreativeSnapshot`. Extraction is deterministic, privacy-aware, and explicit about partial results it is the normalization step that prepares artifacts for scoring.
 
 ### 7.1 Access-mode dispatch
 
@@ -292,10 +292,10 @@ flowchart LR
 
 ### 7.2 Extraction fidelity
 
-A faithful snapshot captures the **primary message, disclosure label, call to action, visual asset, destination metadata, and visible bounds** where available — and avoids unrelated article text, navigation, comments, or neighboring widgets. The richness varies by access mode:
+A faithful snapshot captures the **primary message, disclosure label, call to action, visual asset, destination metadata, and visible bounds** where available and avoids unrelated article text, navigation, comments, or neighboring widgets. The richness varies by access mode:
 
 - A DOM-accessible **native card** yields text, link URLs, image references, and geometry.
-- A cross-origin **iframe** yields a frame crop, bounds, and a nearby "Advertisement" label — but no internal DOM.
+- A cross-origin **iframe** yields a frame crop, bounds, and a nearby "Advertisement" label but no internal DOM.
 - A **Shadow DOM** creative may expose only host bounds and a visual crop.
 
 The snapshot must be *complete enough* for scoring and *honest* about what was captured.
@@ -361,7 +361,7 @@ The detector and extractor run inside the user's browsing experience. If they ca
 - **Batch** DOM mutations rather than reacting to each.
 - Use **lightweight prefilters** before scoring.
 - **Prioritize visible / near-visible** candidates (`IntersectionObserver`).
-- **Score before visual capture** — never screenshot a low-likelihood candidate.
+- **Score before visual capture** never screenshot a low-likelihood candidate.
 - **Debounce** repeated extraction of the same surface.
 - **Cache** stable candidates by content hash.
 - Apply **backpressure** when the queue is busy (`aegis.detection.maxCandidatesPerView`).
@@ -417,7 +417,7 @@ The sidebar iframe produces an `iframe_region` snapshot (metadata + crop, DOM in
 
 ## 11. Reference Implementation Sketch
 
-Pipeline orchestration — the detector emits candidates, the extractor normalizes those above threshold, and snapshots are handed to the scoring engine (the "consumer"):
+Pipeline orchestration the detector emits candidates, the extractor normalizes those above threshold, and snapshots are handed to the scoring engine (the "consumer"):
 
 ```ts
 class CreativeDetectionPipeline {
@@ -513,7 +513,7 @@ Detection and extraction emit two event types and several counters (see [Metrics
 
 Counters worth tracking: `candidate.emitted`, `candidate.below_threshold`, `snapshot.extraction_success`, `snapshot.extraction_failed`. A rising `extraction_failed` rate usually points to an access-mode handler issue or a page that mutates faster than the debounce window.
 
-Per privacy rules, neither event carries raw creative text or images — `aegis.creative.extracted` reports `hasText`/`hasImage` booleans and `extractionNotes`, not the content itself.
+Per privacy rules, neither event carries raw creative text or images `aegis.creative.extracted` reports `hasText`/`hasImage` booleans and `extractionNotes`, not the content itself.
 
 ---
 
@@ -530,7 +530,7 @@ The four ways this layer fails, and how the design guards against each:
 
 **Mobile (no DOM).** Android and iOS have no DOM to observe. The host integration supplies candidate creatives (text, image crops, landing URL, layout metadata) directly to the `CreativeExtractor`, which emits the same `CreativeSnapshot` shape. The detection half (observers, ad-likelihood scoring) is web-specific; the extraction contract is shared. **TODO: document the native candidate-handoff API (`AdCreative` → `CreativeSnapshot`).**
 
-**Final principle.** A trustworthy extraction layer balances fidelity, browser constraints, privacy, performance, and downstream usefulness. It does not try to capture everything — it captures *the right creative artifact, at the right boundary, with the right explanation.*
+**Final principle.** A trustworthy extraction layer balances fidelity, browser constraints, privacy, performance, and downstream usefulness. It does not try to capture everything it captures *the right creative artifact, at the right boundary, with the right explanation.*
 
 ---
 
