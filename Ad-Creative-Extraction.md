@@ -535,16 +535,13 @@ The four ways this layer fails, and how the design guards against each:
 ---
 
 ## See Also
-
-> Internal wiki links use the GitHub `[[Page]]` convention.
-
-- **How It Works** — where this layer sits in the pipeline → `[[How-It-Works]]`
-- **Risk Scoring Framework** — the downstream consumer of `CreativeSnapshot` → `[[How-It-Works#5-risk-scoring-framework]]`
-- **Configuration** — `aegis.detection.*` and `aegis.creativeExtraction.*` → `[[Configuration]]`
-- **Metrics and Monitoring** — `creative.detected` / `creative.extracted` events → `[[Metrics-and-Monitoring]]`
-- **Home** → `[[Home]]`
+- [**How It Works**](https://github.com/AEGIS-INFRA/.github/wiki/How-It-Works) — where this layer sits in the pipeline
+- [**Risk Scoring Framework**](https://github.com/AEGIS-INFRA/.github/wiki/Risk-Scoring-Framework) — the downstream consumer of `CreativeSnapshot`
+- [**Configuration**](https://github.com/AEGIS-INFRA/.github/wiki/Configuration) — `aegis.detection.*` and `aegis.creativeExtraction.*`
+- [**Metrics and Monitoring**](https://github.com/AEGIS-INFRA/.github/wiki/Metrics-and-Monitoring) — `creative.detected` / `creative.extracted` events
+- [**Home**](https://github.com/AEGIS-INFRA/.github/wiki/Home)
 
 **Project resources**
 
-- Source & issues: `https://github.com/AEGIS-INFRA/aegis-core` *(TODO: confirm repo name)*
+- Source & issues: `https://github.com/AEGIS-INFRA/aegis-core`
 - Wiki: `https://github.com/AEGIS-INFRA/.github/wiki`
