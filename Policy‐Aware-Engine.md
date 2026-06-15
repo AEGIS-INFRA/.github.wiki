@@ -1,6 +1,6 @@
 
 
-> **Component deep-dive.** This page expands [How It Works → §6](#) into a full technical reference for the `PolicyEngine` — the downstream layer of AEGIS CORE that consumes a [`RiskAssessment`](#) from the scoring engine and produces the **binding `Decision`** the host enforces.
+> **Component deep-dive.** This page expands [How It Works](#) into a full technical reference for the `PolicyEngine`the downstream layer of AEGIS CORE that consumes a [`RiskAssessment`](#) from the scoring engine and produces the **binding `Decision`** the host enforces.
 >
 > It is also the canonical **Policy & Decisions** reference: the threshold tables, action mappings, and override rules that other pages link to live here.
 
@@ -47,9 +47,9 @@ The defining principle: **scoring measures risk; policy decides what to do about
 
 - **Deterministic.** Given the same assessment and effective configuration, the engine always produces the same decision. No hidden state.
 - **Explainable.** Every decision carries a human-readable reason and the fields needed to audit *why* (`appliedThreshold`, `downgradedFrom`, `source`).
-- **Policy-aware, not model-aware.** The engine reasons over scores, categories, levels, and confidence — never over model internals.
+- **Policy-aware, not model-aware.** The engine reasons over scores, categories, levels, and confidence never over model internals.
 - **Precedence-driven.** Configuration resolves through a fixed layer order, so local choices never silently override organizational policy.
-- **User and operator control.** Allowlists, sensitivity, and bounded overrides put the final say with the people affected — within safety limits.
+- **User and operator control.** Allowlists, sensitivity, and bounded overrides put the final say with the people affected within safety limits.
 - **Profile-aware.** The active [target profile](#) selects threshold sets and default behaviors; `child_safe` resolves uncertainty toward protection.
 
 ---
@@ -109,7 +109,7 @@ interface Decision {
 }
 ```
 
-`downgradedFrom` is the key auditability field: it records what the action *would* have been before the protection-level clamp — the backbone of `monitor`-mode pilots and `label`→`blur` graduation decisions.
+`downgradedFrom` is the key auditability field: it records what the action *would* have been before the protection-level clamp the backbone of `monitor`-mode pilots and `label`→`blur` graduation decisions.
 
 ---
 
@@ -127,7 +127,7 @@ Resolution is a fixed, deterministic order. The first rule that produces a termi
 8. **Protection-level clamp.** Cap the action at the ceiling; set `downgradedFrom` if changed (§7).
 9. **Assemble + explain.** Compose the binding `Decision` and its explanation (§13).
 
-> A `monitor` protection level still runs steps 1–8 fully — the clamp at step 8 forces the final action to `allow` while preserving the computed action in `downgradedFrom`. Scoring and metrics are unaffected; only the visible action changes.
+> A `monitor` protection level still runs steps 1–8 fully the clamp at step 8 forces the final action to `allow` while preserving the computed action in `downgradedFrom`. Scoring and metrics are unaffected; only the visible action changes.
 
 ---
 
@@ -149,7 +149,7 @@ function resolveLevel(score: number, category: HarmCategory, profile: TargetProf
 
 ### 5.1 Example threshold matrix
 
-Per-category, per-profile thresholds (lower = stricter). Illustrative starting values — replace with calibrated numbers.
+Per-category, per-profile thresholds (lower = stricter). Illustrative starting values replace with calibrated numbers.
 
 | Category | Profile | low | medium | high | critical |
 |----------|---------|----:|-------:|-----:|---------:|
@@ -214,10 +214,10 @@ function clamp(action: Action, level: ProtectionLevel): { action: Action; downgr
 
 These are the two **hard** policy rules, and their order matters.
 
-- **`blockedCategories`** — categories that are always escalated to `block` regardless of score (e.g. `malware`, `adult_content` for a kids' app). Checked **first**, so an org-mandated block cannot be bypassed.
-- **`allowedDomains`** — trusted sources that bypass classification and return `allow`. Checked **after** blocked categories.
+- **`blockedCategories`** categories that are always escalated to `block` regardless of score (e.g. `malware`, `adult_content` for a kids' app). Checked **first**, so an org-mandated block cannot be bypassed.
+- **`allowedDomains`** trusted sources that bypass classification and return `allow`. Checked **after** blocked categories.
 
-The precedence — blocked-category before allowlist — is what makes "an allowlist can't re-enable a category the organization has globally blocked" true. When an enterprise policy defines `blockedCategories`, the engine evaluates even allowlisted sources for those categories rather than short-circuiting.
+The precedence blocked-category before allowlist is what makes "an allowlist can't re-enable a category the organization has globally blocked" true. When an enterprise policy defines `blockedCategories`, the engine evaluates even allowlisted sources for those categories rather than short-circuiting.
 
 ```js
 aegis.policy.allow("blog.example.com");        // trusted source → allow
@@ -246,7 +246,7 @@ function applyConfidenceGate(action: Action, confidence: Confidence, cfg: Config
 
 ## 10. User and Operator Overrides
 
-Overrides let people adjust behavior without changing the profile. They resolve at the runtime-override layer (above app config, below remote enterprise policy) and are **bounded** — they cannot weaken safety-critical outcomes.
+Overrides let people adjust behavior without changing the profile. They resolve at the runtime-override layer (above app config, below remote enterprise policy) and are **bounded** they cannot weaken safety-critical outcomes.
 
 | Override | Effect | Bound |
 |----------|--------|-------|
@@ -267,7 +267,7 @@ The applied override is recorded on the decision (`overrideApplied`) for auditab
 
 ## 11. Configuration Precedence
 
-Every value the engine uses — a threshold, a default action, an allowlist entry — resolves through a fixed layer order, lowest to highest priority:
+Every value the engine uses a threshold, a default action, an allowlist entry resolves through a fixed layer order, lowest to highest priority:
 
 ```
 built-in  <  environment  <  app-level  <  target profile  <  runtime overrides  <  remote enterprise policy
@@ -283,7 +283,7 @@ Profiles set many values at once; an explicit property at the same layer wins wi
 
 ## 12. Remote Enterprise Policy
 
-For managed/enterprise deployments, a centrally managed policy sits at the **top** of the precedence chain. It can pin thresholds, force `blockedCategories`, restrict overrides, and set the protection level — and none of it can be weakened locally. This is what lets a school district or enterprise guarantee a posture across a fleet:
+For managed/enterprise deployments, a centrally managed policy sits at the **top** of the precedence chain. It can pin thresholds, force `blockedCategories`, restrict overrides, and set the protection level and none of it can be weakened locally. This is what lets a school district or enterprise guarantee a posture across a fleet:
 
 - A student cannot `show_once` past a district-blocked category.
 - A local allowlist entry cannot re-enable an org-blocked category.
@@ -395,7 +395,7 @@ The engine emits `aegis.policy.evaluated` per scan plus the corresponding `aegis
 }
 ```
 
-Key metrics owned here: **actions applied vs. downgraded** (via `downgradedFrom` — the heart of `monitor`-mode evaluation), **user overrides** and **false-positive reports** (the precision signal), **escalation volume**, and **report routing success**. A rising override-to-block ratio is the earliest sign of over-blocking. Events carry references and metadata only — never raw creative content.
+Key metrics owned here: **actions applied vs. downgraded** (via `downgradedFrom` the heart of `monitor`-mode evaluation), **user overrides** and **false-positive reports** (the precision signal), **escalation volume**, and **report routing success**. A rising override-to-block ratio is the earliest sign of over-blocking. Events carry references and metadata only never raw creative content.
 
 ---
 
