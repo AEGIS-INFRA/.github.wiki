@@ -30,19 +30,8 @@ Scoring never enforces, and enforcement never scores. This boundary makes each l
 
 The end-to-end lifecycle of a single evaluation:
 
-```mermaid
-flowchart TD
-    S1["1 · App renders content"] --> S2["2 · AEGIS SDK detects candidate ad / sponsored content"]
-    S2 --> S3["3 · Creative Extractor collects text, image, link, metadata, placement signals"]
-    S3 --> S4["4 · Local rules + AI models evaluate content"]
-    S4 --> S5{"5 · Remote check enabled?"}
-    S5 -- "No (local-only)" --> S6["6 · Risk score is computed"]
-    S5 -- "Yes (opt-in)" --> S5a["Optional remote reputation / enterprise policy check"]
-    S5a --> S6
-    S6 --> S7["7 · Policy Engine maps risk to action"]
-    S7 --> S8["8 · allow · label · blur · block · escalate · report"]
-    S8 --> S9["9 · Metrics + audit events are emitted"]
-```
+<img height="750" alt="image" src="https://github.com/user-attachments/assets/6688ec17-e6b0-44a6-993c-ec605b901edb" />
+
 
 **Step-by-step**
 
@@ -62,29 +51,9 @@ flowchart TD
 
 The same lifecycle as a participant interaction, showing where each component is invoked:
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant App as Application
-    participant SDK as AEGIS SDK (AegisClient)
-    participant EX as Creative Extractor
-    participant RSE as Risk Scoring Engine
-    participant PE as Policy Engine
-    participant MS as Metrics Sink
+<img width="1200" alt="image" src="https://github.com/user-attachments/assets/ba967387-ae9d-4335-9402-e72035f0f41a" />
 
-    User->>App: Opens page / screen with ad slot
-    App->>SDK: evaluate(content | candidate)
-    SDK->>EX: extract(candidate)
-    EX-->>SDK: CreativeSnapshot (text, image, links, metadata, bounds, accessMode)
-    SDK->>RSE: score(snapshot, targetProfile)
-    Note over RSE: rules + AI modules run in cost order;<br/>weighted fusion; optional remote reputation
-    RSE-->>SDK: riskScore + categories + confidence
-    SDK->>PE: evaluate(riskScore, categories, targetProfile)
-    PE-->>SDK: decision (action + explanation)
-    SDK->>MS: emit(auditEvent)
-    SDK-->>App: decision
-    App->>User: Render per action (allow / label / blur / block / …)
-```
+
 
 The `AegisClient` is the only object the host application talks to. Everything downstream of `evaluate()` — extraction, scoring, fusion, thresholding, policy mapping, and metric emission — is orchestrated internally and runs off the main thread where the platform allows it.
 
