@@ -4,7 +4,7 @@
 
 AEGIS CORE is a privacy-first AI safety SDK and policy engine. It helps developers **detect, score, and moderate** harmful, deceptive, or illegal advertising content across websites, Android apps, iOS apps, and browser environments in real time, with explainable decisions, and with as much processing as possible kept on the user's device.
 
-> AEGIS is **not** a traditional ad blocker. A blocker hides ads. AEGIS evaluates them, and acts only on the ones that are actually harmful, deceptive, illegal, scam, adult, malware, phishing, counterfeit, or misleading  while leaving legitimate content untouched.
+> AEGIS is **not** a traditional ad blocker. A blocker hides ads. AEGIS evaluates them, and acts only on the ones that are actually harmful, deceptive, illegal, scam, adult, malware, phishing, counterfeit, or misleading while leaving legitimate content untouched.
 
 ---
 
@@ -35,7 +35,7 @@ For each piece of content, AEGIS produces a **decision** drawn from a fixed, wel
 | `escalate` | Content is uncertain; route to a secondary reviewer, queue, or stricter pass. |
 | `report` | Content is logged/forwarded to a reporting sink for audit or threat intelligence. |
 
-Every decision is accompanied by a **risk score**, a set of **reason codes**, and an optional **human-readable explanation**. Nothing is a black box: the host application  and, ultimately, the user  can always see *why* AEGIS acted.
+Every decision is accompanied by a **risk score**, a set of **reason codes**, and an optional **human-readable explanation**. Nothing is a black box: the host application and, ultimately, the user can always see *why* AEGIS acted.
 
 AEGIS is designed to be **embedded, not hosted**. The default path runs analysis locally on the client device. Network calls to external services are optional and explicit, never silent.
 
@@ -43,7 +43,7 @@ AEGIS is designed to be **embedded, not hosted**. The default path runs analysis
 
 ## 2. What Is AEGIS For?
 
-AEGIS exists so that the developers and operators of the open web  not just the walled gardens  can offer their users protection from harmful advertising.
+AEGIS exists so that the developers and operators of the open web not just the walled gardens can offer their users protection from harmful advertising.
 
 Use AEGIS when you want to:
 
@@ -65,7 +65,7 @@ Illegal, deceptive, and harmful online advertising is growing quickly across the
 
 ### The open-web safety gap
 
-Large platforms moderate aggressively  *inside their own ecosystems*. Meta moderates content on Meta. YouTube moderates content on YouTube. But the moment a user steps outside those gardens, that protection disappears. Harmful ads reach people through:
+Large platforms moderate aggressively *inside their own ecosystems*. Meta moderates content on Meta. YouTube moderates content on YouTube. But the moment a user steps outside those gardens, that protection disappears. Harmful ads reach people through:
 
 - Independent **websites**
 - **Mobile apps** with embedded SDKs
@@ -78,7 +78,7 @@ The result is a structural gap:
 
 > **There is no universal, user-controlled AI safety layer for the open internet** that developers, platforms, and families can directly integrate and manage.
 
-The groups most exposed to this gap are also the ones least able to defend themselves: children and young users, students and researchers, and everyday consumers  along with the schools, families, and enterprises responsible for them.
+The groups most exposed to this gap are also the ones least able to defend themselves: children and young users, students and researchers, and everyday consumers along with the schools, families, and enterprises responsible for them.
 
 Traditional ad blockers don't close this gap. They operate on coarse blocklists, hide content indiscriminately, offer little explanation, and adapt slowly to new threats. AEGIS targets the *harmful subset* of advertising with AI-powered risk analysis, explains its decisions, and updates faster than static lists can.
 
@@ -86,12 +86,13 @@ Traditional ad blockers don't close this gap. They operate on coarse blocklists,
 
 ## 4. What Design Principles Underlie AEGIS?
 
-These principles are intended to be load-bearing  they shape the API surface, the defaults, and what AEGIS will and won't do.
+These principles are intended to be load-bearing they shape the API surface, the defaults, and what AEGIS will and won't do.
 
 - **Privacy-first and local-first by default.** Content analysis runs on the client device whenever possible. Sensitive browsing data does not leave the device unless the integrator explicitly opts into a remote service.
 - **Developer-controlled integration.** AEGIS does nothing on its own. The host application decides where it runs, what it inspects, which policies apply, and how decisions are enforced.
 - **Explainable moderation decisions.** Every decision carries a score, reason codes, and an optional plain-language explanation. No silent blocking.
 - **Policy-aware enforcement.** Detection and enforcement are separate concerns. AEGIS detects risk; configurable policy maps that risk to an action (`allow` / `label` / `blur` / `block` / `escalate` / `report`).
+- **Modular, extensible detection.** Detection is not a single fixed model. The scoring engine is a module host: each harm category (scam, phishing, adult, malware, …) is covered by one or more registered **modules** rule-based, AI-based, or hybrid that can be added, versioned, swapped, or removed without changing the pipeline. Multiple modules can target the same category, and their results are fused into one score.
 - **Cross-platform consistency.** The same moderation engine and the same policy semantics apply across Web, Android, and iOS, so behavior is predictable everywhere.
 - **Graceful degradation and fallbacks.** If a model is unavailable, a timeout is hit, or an input can't be parsed, AEGIS falls back to a configurable safe-default behavior instead of failing open or hard-crashing the host.
 - **Transparent open-core trust model.** The detection and policy engine is open source so that anyone can audit the moderation logic, contribute, and trust what it does.
@@ -106,35 +107,33 @@ At a high level, AEGIS turns a piece of ad content into a decision through a fix
 
 ### 5.1 The evaluation flow
 
-1. **SDK integration** — The host app initializes AEGIS with a `targetProfile` (audience), a `protectionLevel`, and a policy configuration, then hands candidate ad content to the engine.
-2. **Ad creative extraction** — AEGIS gathers the signals it can from the content: text, image/creative data, the landing URL and its domain, and surrounding behavioral context (placement, timing, interaction patterns).
-3. **AI and rules-based analysis** — Extracted signals are passed through two complementary layers: AI risk classification (text and image/creative models) and deterministic rule-based policy checks (domain reputation, known-bad patterns, category rules).
-4. **Risk scoring** — The layers are combined into a single normalized **risk score** (`0.0`–`1.0`) plus a set of category reason codes (e.g. `phishing`, `adult`, `scam_investment`, `counterfeit`, `ai_generated_deceptive`).
-5. **Policy evaluation** — The score and reason codes are evaluated against the active policy and protection level to select an action.
-6. **Enforcement action** — The host applies the returned decision: `allow`, `label`, `blur`, `block`, `escalate`, or `report`.
-7. **Metrics and audit events** — The evaluation emits a structured event (inputs hashed/redacted as configured, score, decision, reasons, latency) to local logs and any configured sinks.
-8. **Optional enterprise monitoring** — If enabled, audit events flow to a centralized dashboard for cross-fleet analytics, alerting, and threat intelligence.
+1. **SDK integration** The host app initializes AEGIS with a `targetProfile` (audience), a `protectionLevel`, and a policy configuration, then hands candidate ad content to the engine.
+2. **Ad Creative Extraction** AEGIS gathers the signals it can from the content: text, image/creative data, the landing URL and its domain, and surrounding behavioral context (placement, timing, interaction patterns).
+3. **Risk Scoring** — Extracted signals are evaluated by a configurable set of registered **detection modules** — one or more per harm category (e.g. `phishing`, `adult`, `scam_investment`, `counterfeit`, `ai_generated_deceptive`), each rule-based, AI-based, or hybrid. The engine runs the modules enabled for the active profile and **fuses** their results into a single normalized **risk score** (`0.0`–`1.0`) plus the category reason codes that triggered. New categories are added simply by registering a module — the scoring pipeline itself doesn't change.
+4. **Policy-Aware Engine** — The score and reason codes are evaluated against the active policy and protection level to select and apply a decision: `allow`, `label`, `blur`, `block`, `escalate`, or `report`.
+5. **Metrics and audit** — The evaluation emits a structured event (score, decision, reason codes, latency — inputs hashed/redacted as configured) to local logs and any configured sinks.
+6. **Optional monitoring** — If enabled, audit events flow to a centralized dashboard for cross-fleet analytics, alerting, and threat intelligence.
 
 ```text
  ad content
      │
      ▼
-[1] extract  ──►  text · image · URL/domain · behavior
+[1] SDK Integration         ──►  init: targetProfile · protectionLevel · policy
      │
      ▼
-[2] analyze  ──►  AI classification  +  rule-based checks
+[2] Ad Creative Extraction  ──►  text · image · URL/domain · behavior
      │
      ▼
-[3] score    ──►  risk_score (0.0–1.0) + reason_codes[]
+[3] Risk Scoring            ──►  per-category modules (rules · AI · hybrid) → fused risk_score (0.0–1.0) + reason_codes[]
      │
      ▼
-[4] policy   ──►  protectionLevel + targetProfile + rules
+[4] Policy-Aware Engine     ──►  policy + protectionLevel  →  allow | label | blur | block | escalate | report
      │
      ▼
-[5] decision ──►  allow | label | blur | block | escalate | report
+[5] Metrics & Audit         ──►  structured event: score · decision · reasons · latency
      │
      ▼
-[6] emit     ──►  metrics + audit event  (─► optional monitoring)
+[6] Optional Monitoring     ──►  centralized dashboard · analytics · alerting (if enabled)
 ```
 
 ### 5.2 A minimal integration (Web / JavaScript)
@@ -147,7 +146,7 @@ import { Aegis } from "@aegis/core";
 
 const aegis = new Aegis({
   targetProfile: "child_safe",      // see config table below
-  protectionLevel: "strict",        // off | standard | strict | custom
+  protectionLevel: "strict",        // off | monitor | label | blur | block | strict
   localOnly: true,                  // keep analysis on-device
   fallback: "blur",                 // safe default if analysis can't complete
   onAudit: (event) => myLogger(event)
@@ -160,7 +159,7 @@ const result = await aegis.evaluate({
   placement: "feed"
 });
 
-switch (result.decision) {
+switch (result.action) {
   case "allow":  render(ad); break;
   case "label":  renderWithNotice(ad, result.explanation); break;
   case "blur":   renderBlurred(ad, result.explanation); break;
@@ -169,19 +168,19 @@ switch (result.decision) {
   case "report": reportSink.send(result); break;
 }
 
-// result also includes: result.riskScore (0.0–1.0) and result.reasons[]
+// result also includes: result.riskScore (0.0–1.0) and result.categories[]
 ```
 
 ### 5.3 Core configuration
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `targetProfile` | enum | `general` | Audience context. One of `general`, `child_safe`, `student`, `enterprise`. Influences which categories are treated as high-risk. |
-| `protectionLevel` | enum | `standard` | Aggressiveness of enforcement: `off`, `standard`, `strict`, `custom`. |
+| `targetProfile` | enum | `general` | Audience context. One of `general`, `child_safe`, `student`, `enterprise`, `custom`. Influences which categories are treated as high-risk. |
+| `protectionLevel` | enum | `block` | Aggressiveness of enforcement: `off`, `monitor`, `label`, `blur`, `block`, `strict`. |
 | `localOnly` | boolean | `true` | When `true`, no content leaves the device; remote services are disabled. |
 | `fallback` | enum | `label` | Action taken when analysis cannot complete (timeout, model error, unparseable input): `allow`, `label`, `blur`, `block`. |
 | `policy` | object \| ref | built-in | Maps `riskScore` ranges and `reason_codes` to decisions. Inline object or a named policy reference. |
-| `allowlist` | string[] | `[]` | Domains/sources always allowed; bypasses classification. |
+| `allowedDomains` | string[] | `[]` | Domains/sources always allowed; bypasses classification. |
 | `timeoutMs` | number | `<default-ms>` | Max time for a single `evaluate()` before `fallback` applies. **TODO: confirm default.** |
 | `onAudit` | function | none | Callback invoked with the structured audit event for each evaluation. |
 
@@ -189,9 +188,9 @@ switch (result.decision) {
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `decision` | enum | `allow` \| `label` \| `blur` \| `block` \| `escalate` \| `report`. |
+| `action` | enum | `allow` \| `label` \| `blur` \| `block` \| `escalate` \| `report`. |
 | `riskScore` | number | Normalized risk, `0.0` (safe) to `1.0` (high risk). |
-| `reasons` | string[] | Category reason codes contributing to the score. |
+| `categories` | string[] | Category reason codes contributing to the score. |
 | `explanation` | string | Human-readable rationale, suitable for showing to users. |
 | `source` | enum | Which layer drove the decision: `rules`, `ai`, `allowlist`, `fallback`. |
 | `latencyMs` | number | Wall-clock time spent in evaluation. |
@@ -202,7 +201,7 @@ switch (result.decision) {
 
 ## 6. History / Motivation of AEGIS
 
-AEGIS began from a simple observation: the most sophisticated ad-safety systems in the world are owned by the platforms that profit from advertising, and they protect only their own surfaces. Everyone else  independent sites, small app developers, schools, and families  was left to choose between heavy-handed ad blockers that hide everything, or no protection at all.
+AEGIS began from a simple observation: the most sophisticated ad-safety systems in the world are owned by the platforms that profit from advertising, and they protect only their own surfaces. Everyone else independent sites, small app developers, schools, and families was left to choose between heavy-handed ad blockers that hide everything, or no protection at all.
 
 Several trends made a dedicated, open safety layer feel both necessary and finally possible:
 
@@ -213,7 +212,7 @@ Several trends made a dedicated, open safety layer feel both necessary and final
 - **On-device AI inference** in modern browsers and mobile runtimes finally makes privacy-first, local-first classification practical.
 - **Demand for transparent AI** and **regulatory focus on online safety and AI accountability** reward systems that can explain and audit their decisions.
 
-The response was an **open-core** design. The detection and policy engine  AEGIS CORE  is open source, so that its moderation logic can be publicly audited and improved, and so that developers can trust what they embed. Commercial enterprise services (managed monitoring, analytics, compliance tooling) and consumer family-protection features build on top of that open foundation rather than hiding it.
+The response was an **open-core** design. The detection and policy engine AEGIS CORE is open source, so that its moderation logic can be publicly audited and improved, and so that developers can trust what they embed. Commercial enterprise services (managed monitoring, analytics, compliance tooling) and consumer family-protection features build on top of that open foundation rather than hiding it.
 
 The long-term vision is for AEGIS to become **the trusted safety infrastructure layer for the open internet**  the piece developers, platforms, schools, and families can rely on to protect users from harmful, deceptive, and illegal content, with transparency, privacy, and user control.
 
