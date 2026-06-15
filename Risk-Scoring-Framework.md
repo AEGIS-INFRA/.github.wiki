@@ -41,7 +41,7 @@ The most important idea on this page: **the engine is a module host, not a class
 Four engineering motivations shape the engine:
 
 - **Local-first privacy.** All inference runs on-device. No raw creative data, browsing history, or behavioral profile is transmitted to a remote server for scoring.
-- **Model agnosticism.** A module may use a quantized ONNX network, a TensorFlow.js model, a transformers.js encoder, a pure rule engine, or any combination. The engine does not care which framework a module uses internally — only that it satisfies the module contract.
+- **Model agnosticism.** A module may use a quantized ONNX network, a TensorFlow.js model, a transformers.js encoder, a pure rule engine, or any combination. The engine does not care which framework a module uses internally only that it satisfies the module contract.
 - **Extensibility over harm categories.** New categories (scam, phishing, counterfeit, health misinformation, …) are added by registering a module, without changing the core pipeline.
 - **Graceful degradation.** Browser memory limits, missing hardware acceleration, model load failures, and per-module timeouts must never crash the host. The assessment always completes, possibly at reduced confidence.
 
@@ -55,7 +55,7 @@ The engine is a pipeline of loosely coupled components, each with a single respo
 
 ```mermaid
 flowchart TD
-    SNAP["CreativeSnapshot (from CreativeExtractor)"] --> IA["Input Adapter — validate / normalize"]
+    SNAP["CreativeSnapshot (from CreativeExtractor)"] --> IA["Input Adapter validate / normalize"]
     IA --> SE["Signal Extraction Layer → SignalBundle"]
     SE --> SCHED["Progressive Inference Scheduler"]
     SCHED --> H["Heuristic Rule Engine"]
@@ -91,7 +91,7 @@ flowchart TD
 
 ### Core Principle: Module Opacity
 
-The engine never inspects a module's internals. It does not know whether a module uses a neural network, a decision tree, or a string-distance heuristic. It knows only: the module's **manifest** (capabilities, budgets, required inputs), the **`ModuleResult`** it returns, and **whether it completed within budget**. This opacity is a feature — it means a model can be improved or replaced without re-validating the pipeline, and the pipeline can be validated independently of any model.
+The engine never inspects a module's internals. It does not know whether a module uses a neural network, a decision tree, or a string-distance heuristic. It knows only: the module's **manifest** (capabilities, budgets, required inputs), the **`ModuleResult`** it returns, and **whether it completed within budget**. This opacity is a feature it means a model can be improved or replaced without re-validating the pipeline, and the pipeline can be validated independently of any model.
 
 ---
 
@@ -121,7 +121,7 @@ interface SignalBundle {
 }
 ```
 
-The engine normalizes images to each module's declared input shape **before** calling it — a module consuming a `[1,3,224,224]` tensor receives a 150,528-element, ImageNet-normalized, channel-first `Float32Array`. Modules never resize or normalize internally.
+The engine normalizes images to each module's declared input shape **before** calling it a module consuming a `[1,3,224,224]` tensor receives a 150,528-element, ImageNet-normalized, channel-first `Float32Array`. Modules never resize or normalize internally.
 
 ### 3.2 `ModuleManifest`
 
@@ -155,10 +155,10 @@ What `execute()` returns. Every field is read by the engine.
 ```ts
 interface ModuleResult {
   category: HarmCategory;       // must match the manifest exactly
-  score: number;               // [0.0, 1.0] — calibrated probability
+  score: number;               // [0.0, 1.0] calibrated probability
   confidence: "low" | "medium" | "medium_high" | "high";
   signals: string[];           // triggered signal identifiers
-  evidence?: ModuleEvidence;   // matched terms, bounding boxes — for UI/audit
+  evidence?: ModuleEvidence;   // matched terms, bounding boxes for UI/audit
   latencyMs: number;           // measured wall time inside execute()
   moduleId: string;
   moduleType: "ml" | "heuristic" | "hybrid";
@@ -176,7 +176,7 @@ interface RiskAssessment {
   overallRisk: "none" | "low" | "medium" | "high" | "critical";
   overallScore: number;                   // 0.0–1.0
   categories: CategoryResult[];           // per-category score, level, confidence, signals
-  recommendedAction: EnforcementAction;   // advisory — Policy Engine decides the binding action
+  recommendedAction: EnforcementAction;   // advisory Policy Engine decides the binding action
   explanation: string;
   confidence: "low" | "medium" | "medium_high" | "high";
   targetProfile: TargetProfile;
@@ -204,11 +204,11 @@ A module is registered by supplying a `ModuleManifest`. The registry validates s
 
 ### 4.3 Lazy loading and caching
 
-Artifacts (ONNX files, rule-set JSON) are **not** loaded at registration. They are fetched on first use — or prefetched during browser idle time via a Service Worker — and cached in IndexedDB keyed by URL + integrity hash. A cache hit bypasses the network; a hash mismatch invalidates the entry and triggers a fresh download.
+Artifacts (ONNX files, rule-set JSON) are **not** loaded at registration. They are fetched on first use or prefetched during browser idle time via a Service Worker and cached in IndexedDB keyed by URL + integrity hash. A cache hit bypasses the network; a hash mismatch invalidates the entry and triggers a fresh download.
 
 ### 4.4 Enable/disable by profile
 
-Each `TargetProfile` (`general`, `child_safe`, `student`, `enterprise`, `custom`) has a module enable map. A module disabled for the active profile is **skipped entirely** — not loaded, no Worker spawned, not charged against the performance budget. Changing profile at runtime triggers an enable/disable cycle effective on the next scan.
+Each `TargetProfile` (`general`, `child_safe`, `student`, `enterprise`, `custom`) has a module enable map. A module disabled for the active profile is **skipped entirely** not loaded, no Worker spawned, not charged against the performance budget. Changing profile at runtime triggers an enable/disable cycle effective on the next scan.
 
 ### 4.5 Signing and hash verification
 
@@ -309,13 +309,13 @@ async function scoreWithModule(mod: ModuleHandle, signals: SignalBundle, timeout
 
 ### 6.1 Web Worker architecture
 
-All module inference runs in dedicated **Web Workers**, spawned at warm-up and kept alive across scans to avoid per-event spawn cost. Non-transferable data uses structured-clone messaging; image tensors use `Transferable` `ArrayBuffer`s to minimize copy cost. The main thread does only two things per scan — submit the snapshot and receive the assessment — and is blocked for no more than ~5 ms.
+All module inference runs in dedicated **Web Workers**, spawned at warm-up and kept alive across scans to avoid per-event spawn cost. Non-transferable data uses structured-clone messaging; image tensors use `Transferable` `ArrayBuffer`s to minimize copy cost. The main thread does only two things per scan submit the snapshot and receive the assessment and is blocked for no more than ~5 ms.
 
 ### 6.2 Progressive inference ladder
 
 The scheduler runs stages in **cost order**, gating expensive stages so they execute only when earlier results are inconclusive or the profile mandates a full pass.
 
-> *Latency figures are design targets requiring validation on representative hardware — not guaranteed production values.*
+> *Latency figures are design targets requiring validation on representative hardware not guaranteed production values.*
 
 | Stage | Operation | Target | Gating |
 |-------|-----------|--------|--------|
@@ -328,7 +328,7 @@ The scheduler runs stages in **cost order**, gating expensive stages so they exe
 
 ### 6.3 Early exit, category gating, memory, caching
 
-- **Early exit.** If any module returns a critical-level score, the scheduler may fuse available results and emit immediately with a reduced `stagesExecuted` set — unless the profile (e.g. `child_safe`) mandates full-pipeline execution.
+- **Early exit.** If any module returns a critical-level score, the scheduler may fuse available results and emit immediately with a reduced `stagesExecuted` set unless the profile (e.g. `child_safe`) mandates full-pipeline execution.
 - **Category gating.** Only modules enabled for the active profile run; disabled categories cost nothing.
 - **Memory management.** Each module declares `maxMemoryMb`. On low-memory devices (deviceTier 3 / < 2 GB RAM) the scheduler may disable image/OCR stages to stay within a conservative envelope; quantized (INT8) models keep footprint down.
 - **Caching.** An LRU cache keyed by `CreativeSnapshot` content hash returns a cached assessment within a TTL window. Entries are invalidated when module versions or the profile change.
@@ -401,7 +401,7 @@ function computeOverall(categories: CategoryResult[]): { level: RiskLevel; score
 
 ## 9. Explanation and Confidence
 
-Every assessment is explainable. The **Explanation Builder** composes a human-readable rationale from each triggering module's `explanationTemplate` and `signals` — e.g. *"Reward/gambling-style solicitation; betting terms and bonus-offer language detected."* This string is safe to surface to users (it's what a `label`/`blur` interstitial can show).
+Every assessment is explainable. The **Explanation Builder** composes a human-readable rationale from each triggering module's `explanationTemplate` and `signals` e.g. *"Reward/gambling-style solicitation; betting terms and bonus-offer language detected."* This string is safe to surface to users (it's what a `label`/`blur` interstitial can show).
 
 **Confidence** is reported separately from score. A high score with `low` confidence is treated differently from a high score with `high` confidence: under `aegis.risk.confidence.minForAutoAction`, low-confidence non-`allow` results are downgraded toward `escalate` rather than acted on automatically. Optional per-module `uncertainty` estimates feed an overall `uncertaintyLevel`.
 
@@ -472,7 +472,7 @@ This means you can retune scoring without changing enforcement, and change enfor
 
 ## 12. Worked Example
 
-A sponsored native card — *"Earn 10,000 coins now — tap to claim your reward"* — under the `general` profile:
+A sponsored native card  *"Earn 10,000 coins now  tap to claim your reward"*  under the `general` profile:
 
 1. **Signal extraction.** The snapshot yields headline + body text, a `sponsored` label, one image tensor, and `placement: feed`.
 2. **Stage 1 (rules).** `scam_rules_v1` matches `reward_scam_language` + `urgency_cue` → score `0.78`, confidence `medium`. Ambiguous enough to continue.
@@ -560,7 +560,7 @@ The engine emits one `aegis.risk.scored` event per scan, plus error and latency 
 }
 ```
 
-Counters worth tracking: `module.degraded`, `module.quarantined`, and the per-stage breakdown on `aegis.performance.latency` (`text`, `image`, `policy`). A rising `module.degraded` rate points to budgets set too tight or a model failing on certain device tiers; a `module.quarantined` spike may indicate a bad update or tampering. Per privacy rules, `contributions` carry module IDs and scores — never raw creative content.
+Counters worth tracking: `module.degraded`, `module.quarantined`, and the per-stage breakdown on `aegis.performance.latency` (`text`, `image`, `policy`). A rising `module.degraded` rate points to budgets set too tight or a model failing on certain device tiers; a `module.quarantined` spike may indicate a bad update or tampering. Per privacy rules, `contributions` carry module IDs and scores never raw creative content.
 
 ---
 
@@ -568,7 +568,7 @@ Counters worth tracking: `module.degraded`, `module.quarantined`, and the per-st
 
 - **Local inference.** No raw creative, browsing history, or behavioral profile leaves the device for scoring. `privacyMode.containsRawContent` is `false` on every assessment by default.
 - **Signed, verified modules.** Bundle signatures and per-artifact SHA-256 hashes are verified before execution; failures `QUARANTINE` the module rather than running unverified code.
-- **No network from modules.** The `execute()` contract forbids network access, DOM access, and out-of-Worker shared state — modules are sandboxed compute.
+- **No network from modules.** The `execute()` contract forbids network access, DOM access, and out-of-Worker shared state modules are sandboxed compute.
 - **Opt-in diagnostics.** Per-session diagnostics stay local; aggregated telemetry requires explicit opt-in (see [Metrics and Monitoring → Privacy](#)).
 
 ---
@@ -583,7 +583,7 @@ Counters worth tracking: `module.degraded`, `module.quarantined`, and the per-st
 | Low-memory device | Disable image/OCR stages to stay within the memory envelope. |
 | **All** modules fail / no contribution | Assessment completes with reduced confidence; if no usable score, the SDK applies the configured **fallback action** (see [How It Works → Fallback](#)). |
 
-**The invariant:** the engine **never propagates a module exception to the caller**. A `RiskAssessment` always completes — it may carry reduced confidence or a missing category, but the host always gets a well-formed result.
+**The invariant:** the engine **never propagates a module exception to the caller**. A `RiskAssessment` always completes it may carry reduced confidence or a missing category, but the host always gets a well-formed result.
 
 The corollary for tuning: improving accuracy is a *module* concern, while reliability, latency, and explainability are *engine* concerns. Keep them separate — a module that is marginally more accurate but blows its latency budget will be timed out and degraded, helping no one.
 
@@ -602,5 +602,5 @@ The corollary for tuning: improving accuracy is a *module* concern, while reliab
 
 **Project resources**
 
-- Source & issues: `https://github.com/AEGIS-INFRA/<aegis-core-repo>` *(TODO: confirm repo name)*
+- Source & issues: `https://github.com/AEGIS-INFRA/<aegis-core`
 - Wiki: `https://github.com/AEGIS-INFRA/.github/wiki`
