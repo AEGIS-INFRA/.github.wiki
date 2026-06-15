@@ -37,7 +37,7 @@ The end-to-end lifecycle of a single evaluation:
 
 1. **App renders content.** Your application begins to render a page or screen that contains advertising or promotional surfaces.
 2. **Candidate detection.** The SDK identifies likely ad or sponsored surfaces. On the web this uses live DOM/visibility observers (see §4); on mobile, host hooks pass candidate creatives directly.
-3. **Creative extraction.** The Creative Extractor normalizes each candidate into a structured snapshot — text, image references, link/landing URLs, selected metadata, placement geometry — honoring browser access boundaries.
+3. **Creative extraction.** The Creative Extractor normalizes each candidate into a structured snapshot text, image references, link/landing URLs, selected metadata, placement geometry honoring browser access boundaries.
 4. **Local evaluation.** Rule-based checks and on-device AI models score the snapshot per harm category. All inference is local by default.
 5. **Optional remote check.** If (and only if) the integrator opts in, AEGIS may consult a remote domain-reputation or enterprise-policy service. In `localOnly` mode this step is skipped entirely.
 6. **Risk score computed.** Module results are fused into per-category scores and a single normalized `riskScore` (`0.0`–`1.0`).
@@ -55,7 +55,7 @@ The same lifecycle as a participant interaction, showing where each component is
 
 
 
-The `AegisClient` is the only object the host application talks to. Everything downstream of `evaluate()` — extraction, scoring, fusion, thresholding, policy mapping, and metric emission — is orchestrated internally and runs off the main thread where the platform allows it.
+The `AegisClient` is the only object the host application talks to. Everything downstream of `evaluate()` extraction, scoring, fusion, thresholding, policy mapping, and metric emission is orchestrated internally and runs off the main thread where the platform allows it.
 
 ---
 
@@ -84,7 +84,7 @@ Nothing downstream can reason about an ad until the creative has been isolated a
 
 ### 4.1 Detection (web)
 
-Modern pages don't present ads in one predictable shape — a creative may be a cross-origin iframe, a sponsored feed card, a native commerce module, a sticky overlay, a recommendation widget, a video unit, a canvas-rendered surface, or something behind Shadow DOM. There is rarely a single selector that says "this is the ad," so detection reasons from many weak signals.
+Modern pages don't present ads in one predictable shape a creative may be a cross-origin iframe, a sponsored feed card, a native commerce module, a sticky overlay, a recommendation widget, a video unit, a canvas-rendered surface, or something behind Shadow DOM. There is rarely a single selector that says "this is the ad," so detection reasons from many weak signals.
 
 AEGIS observes the live page using standard browser primitives:
 
@@ -156,7 +156,7 @@ Extraction runs inside the user's browsing experience, so it is built to be mini
 - **Privacy by design** — capture candidate regions, not full pages; prefer selected text and metadata over raw HTML; use ephemeral IDs; short retention windows (TTL); screenshot/raw-DOM/upload disabled by default.
 - **Runtime discipline** — cheap work first: batch mutations, prefilter, prioritize visible candidates, score before visual capture, debounce repeated captures, and apply backpressure under load.
 
-> **Mobile note.** On Android and iOS there is no DOM. The host integration supplies candidate creatives (text, image crops, landing URL, layout metadata) directly to the `CreativeExtractor`, which produces the same `CreativeSnapshot` shape. **TODO: document the native candidate-handoff API.**
+> **Mobile note.** On Android and iOS there is no DOM. The host integration supplies candidate creatives (text, image crops, landing URL, layout metadata) directly to the `CreativeExtractor`, which produces the same `CreativeSnapshot` shape.
 
 ---
 
@@ -180,7 +180,7 @@ A `ModuleResult` carries a `score` in `[0.0, 1.0]`, a `confidence` level (`low` 
 
 To stay within latency and battery budgets, the scheduler runs stages in cost order and gates expensive ones. Cheap rules always run; image and OCR stages run only when justified.
 
-> *Latency figures are design targets requiring validation on representative hardware — not guaranteed production values.*
+> *Latency figures are design targets requiring validation on representative hardware not guaranteed production values.*
 
 | Stage | Operation | Target | Gating |
 |-------|-----------|--------|--------|
@@ -191,7 +191,7 @@ To stay within latency and battery budgets, the scheduler runs stages in cost or
 | 5 | Embedding similarity | 20–50 ms | Borderline / uncertain cases |
 | 6 | Full multimodal fusion | full budget | Conflicting signals or score near threshold |
 
-**Early exit:** if any module returns a critical-level score, the scheduler may fuse available results immediately and emit a result with a reduced `stagesExecuted` set — unless the active profile (e.g. `child_safe`) mandates full-pipeline execution.
+**Early exit:** if any module returns a critical-level score, the scheduler may fuse available results immediately and emit a result with a reduced `stagesExecuted` set unless the active profile (e.g. `child_safe`) mandates full-pipeline execution.
 
 ### 5.3 Fusion
 
@@ -222,7 +222,7 @@ The overall `riskScore` across triggered categories is **max-anchored** so a sin
 
 ## 6. Policy-Aware Engine
 
-The `RiskScoringEngine` produces calibrated risk; the `PolicyEngine` decides what to *do* about it. Keeping policy out of scoring is intentional — overrides, allowlists, appeals, and jurisdiction rules all live here, so policy can change without re-validating the scorer.
+The `RiskScoringEngine` produces calibrated risk; the `PolicyEngine` decides what to *do* about it. Keeping policy out of scoring is intentional overrides, allowlists, appeals, and jurisdiction rules all live here, so policy can change without re-validating the scorer.
 
 ### 6.1 Context-aware thresholding
 
@@ -248,7 +248,7 @@ Example thresholds (lower = stricter) for an adult-content module:
 | `student` | 0.10 | 0.20 | 0.35 | 0.60 |
 | `general` | 0.25 | 0.45 | 0.55 | 0.80 |
 
-*Illustrative values — see the [Configuration Reference](#) for authoritative defaults.*
+*Illustrative values see the [Configuration Reference](#) for authoritative defaults.*
 
 ### 6.2 Risk level → action
 
@@ -278,7 +278,7 @@ The `EnforcementAdapter` applies the `PolicyEngine`'s decision to the rendered s
 | `escalate` | Route to a secondary reviewer, stricter pass, or human queue. | Uncertain result; low confidence near a threshold. |
 | `report` | Forward the assessment to a reporting/threat-intel sink. | Audit, parental alert, or enterprise monitoring. |
 
-Actions are not mutually exclusive in effect — `block` is commonly paired with `report` at `critical`. The host wires each action into its render path:
+Actions are not mutually exclusive in effect `block` is commonly paired with `report` at `critical`. The host wires each action into its render path:
 
 ```js
 switch (result.action) {
@@ -364,7 +364,7 @@ The `MetricsReporter` emits one structured **audit event** per evaluation, givin
 
 ### 9.3 Local-first, opt-in aggregation
 
-By default, diagnostics stay on-device (counters and per-session performance/error data). Aggregated or remote telemetry — and the optional enterprise monitoring dashboard — are **opt-in** and gated behind the same `localOnly` / API-key configuration as the optional remote reputation check.
+By default, diagnostics stay on-device (counters and per-session performance/error data). Aggregated or remote telemetry and the optional enterprise monitoring dashboard are **opt-in** and gated behind the same `localOnly` / API-key configuration as the optional remote reputation check.
 
 Useful counters to track in any integration: `candidate.emitted`, `candidate.below_threshold`, `snapshot.extraction_success`, `snapshot.extraction_failed`, `module.degraded`, `module.quarantined`, and the decision distribution (`action.allow`, `action.block`, …).
 
@@ -374,7 +374,7 @@ Useful counters to track in any integration: `candidate.emitted`, `candidate.bel
 
 ## See Also
 
-> Links are placeholders — update with real wiki URLs.
+> Links are placeholders update with real wiki URLs.
 
 - **Getting Started** — install and run your first evaluation → `[[Getting-Started]]`
 - **Configuration Reference** — profiles, protection levels, policies, module manifests, canonical schema → `[[Configuration]]`
