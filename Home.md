@@ -1,4 +1,6 @@
-![alt](url)# AEGIS
+
+<img width="306" height="98" alt="image" src="https://github.com/user-attachments/assets/7d1e28ff-c2a7-4861-a7b1-ef28423af068" />
+
 
 **Ads Enforcement, Governance & Integrity System** | ***Open AI Safety Infrastructure for the Internet***
 
