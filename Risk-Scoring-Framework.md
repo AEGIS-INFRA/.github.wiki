@@ -590,15 +590,12 @@ The corollary for tuning: improving accuracy is a *module* concern, while reliab
 ---
 
 ## See Also
-
-> Internal wiki links use the GitHub `[[Page]]` convention.
-
-- **Ad Creative Extraction** — produces the `CreativeSnapshot` this engine consumes → `[[Ad-Creative-Extraction]]`
-- **How It Works** — the full pipeline → `[[How-It-Works]]`
-- **Policy & Decisions** — threshold tables and binding-action logic → `[[Policy-and-Decisions]]`
-- **Configuration** — `aegis.risk.*` reference → `[[Configuration]]`
-- **Metrics and Monitoring** — `risk.scored` events and module health → `[[Metrics-and-Monitoring]]`
-- **Home** → `[[Home]]`
+- [**Ad Creative Extraction**](https://github.com/AEGIS-INFRA/.github/wiki/Ad-Creative-Extraction) — produces the `CreativeSnapshot` this engine consumes
+- [**How It Works**](https://github.com/AEGIS-INFRA/.github/wiki/How-It-Works) — the full pipeline
+- [**Policy & Decisions**](https://github.com/AEGIS-INFRA/.github/wiki/Policy-Aware-Engine) — threshold tables and binding-action logic
+- [**Configuration**](https://github.com/AEGIS-INFRA/.github/wiki/Configuration) — `aegis.risk.*` reference
+- [**Metrics and Monitoring**](https://github.com/AEGIS-INFRA/.github/wiki/Metrics-and-Monitoring) — `risk.scored` events and module health
+- [**Home**](https://github.com/AEGIS-INFRA/.github/wiki/Home)
 
 **Project resources**
 
