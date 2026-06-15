@@ -417,18 +417,15 @@ The corollary for operators: tune *enforcement* here (protection level, threshol
 ---
 
 ## See Also
-
-> Internal wiki links use the GitHub `[[Page]]` convention. This page is the canonical Policy & Decisions reference; `[[Policy-and-Decisions]]` links resolve here.
-
-- **Risk Scoring Framework** — produces the `RiskAssessment` this engine consumes → `[[Risk-Scoring-Framework]]`
-- **Ad Creative Extraction** — the front of the pipeline → `[[Ad-Creative-Extraction]]`
-- **How It Works** — full pipeline overview → `[[How-It-Works]]`
-- **How To Use** — protection levels and overrides in code → `[[How-To-Use]]`
-- **Configuration** — `aegis.policy.*` and `aegis.risk.threshold.*` → `[[Configuration]]`
-- **Metrics and Monitoring** — `policy.evaluated` events and precision metrics → `[[Metrics-and-Monitoring]]`
-- **Home** → `[[Home]]`
+- [**Risk Scoring Framework**](https://github.com/AEGIS-INFRA/.github/wiki/Risk-Scoring-Framework) — produces the `RiskAssessment` this engine consumes
+- [**Ad Creative Extraction**](https://github.com/AEGIS-INFRA/.github/wiki/Ad-Creative-Extraction) — the front of the pipeline
+- [**How It Works**](https://github.com/AEGIS-INFRA/.github/wiki/How-It-Works) — full pipeline overview
+- [**How To Use**](https://github.com/AEGIS-INFRA/.github/wiki/How-To-Use) — protection levels and overrides in code
+- [**Configuration**](https://github.com/AEGIS-INFRA/.github/wiki/Configuration) — `aegis.policy.*` and `aegis.risk.threshold.*`
+- [**Metrics and Monitoring**](https://github.com/AEGIS-INFRA/.github/wiki/Metrics-and-Monitoring) — `policy.evaluated` events and precision metrics
+- [**Home**](https://github.com/AEGIS-INFRA/.github/wiki/Home)
 
 **Project resources**
 
-- Source & issues: `https://github.com/AEGIS-INFRA/<aegis-core-repo>` *(TODO: confirm repo name)*
+- Source & issues: `https://github.com/AEGIS-INFRA/aegis-core`
 - Wiki: `https://github.com/AEGIS-INFRA/.github/wiki`
