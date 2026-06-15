@@ -546,5 +546,5 @@ The four ways this layer fails, and how the design guards against each:
 
 **Project resources**
 
-- Source & issues: `https://github.com/AEGIS-INFRA/<aegis-core-repo>` *(TODO: confirm repo name)*
+- Source & issues: `https://github.com/AEGIS-INFRA/aegis-core` *(TODO: confirm repo name)*
 - Wiki: `https://github.com/AEGIS-INFRA/.github/wiki`
