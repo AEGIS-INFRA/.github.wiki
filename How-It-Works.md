@@ -4,9 +4,9 @@ This page describes the AEGIS CORE runtime: how a piece of advertising content t
 
 AEGIS CORE is organized as a **three-layer pipeline** with a deliberate separation of concerns:
 
-1. **Detection & Extraction** — find likely ad surfaces and normalize them into a stable artifact.
-2. **Risk Scoring** — run category modules over that artifact and fuse their outputs into a calibrated risk score.
-3. **Policy & Enforcement** — map the score to an action under the active profile, then apply it.
+1. **Detection & Extraction** find likely ad surfaces and normalize them into a stable artifact.
+2. **Risk Scoring** run category modules over that artifact and fuse their outputs into a calibrated risk score.
+3. **Policy & Enforcement** map the score to an action under the active profile, then apply it.
 
 Scoring never enforces, and enforcement never scores. This boundary makes each layer independently testable and lets you swap detection models or tighten policy without touching the rest of the system.
 
@@ -373,12 +373,8 @@ Useful counters to track in any integration: `candidate.emitted`, `candidate.bel
 ---
 
 ## See Also
-
-> Links are placeholders update with real wiki URLs.
-
-- **Getting Started** — install and run your first evaluation → `[[Getting-Started]]`
-- **Configuration Reference** — profiles, protection levels, policies, module manifests, canonical schema → `[[Configuration]]`
-- **Policy & Decisions** — score-to-action mapping in depth → `[[Policy-and-Decisions]]`
-- **Observability** — audit event schema, sinks, dashboards → `[[Observability]]`
-- **Privacy & Local-First Design** — what stays on device → `[[Privacy]]`
-- **Home** — project overview → `[[Home]]`
+- [**Getting Started**](https://github.com/AEGIS-INFRA/.github/wiki/Getting-Started) — install and run your first evaluation
+- [**Configuration Reference**](https://github.com/AEGIS-INFRA/.github/wiki/Configuration) — profiles, protection levels, policies, module manifests, canonical schema
+- [**Policy & Decisions**](https://github.com/AEGIS-INFRA/.github/wiki/Policy-Aware-Engine) — score-to-action mapping in depth
+- [**Metrics & Monitoring**](https://github.com/AEGIS-INFRA/.github/wiki/Metrics-and-Monitoring) — audit event schema, sinks, dashboards
+- [**Home**](https://github.com/AEGIS-INFRA/.github/wiki/Home) — project overview
