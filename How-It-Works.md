@@ -30,7 +30,7 @@ Scoring never enforces, and enforcement never scores. This boundary makes each l
 
 The end-to-end lifecycle of a single evaluation:
 
-<img height="750" alt="image" src="https://github.com/user-attachments/assets/6688ec17-e6b0-44a6-993c-ec605b901edb" />
+<img height="800" alt="image" src="https://github.com/user-attachments/assets/6688ec17-e6b0-44a6-993c-ec605b901edb" />
 
 
 **Step-by-step**
@@ -51,7 +51,7 @@ The end-to-end lifecycle of a single evaluation:
 
 The same lifecycle as a participant interaction, showing where each component is invoked:
 
-<img width="1200" alt="image" src="https://github.com/user-attachments/assets/ba967387-ae9d-4335-9402-e72035f0f41a" />
+<img width="1300" alt="image" src="https://github.com/user-attachments/assets/ba967387-ae9d-4335-9402-e72035f0f41a" />
 
 
 
@@ -88,9 +88,9 @@ Modern pages don't present ads in one predictable shape a creative may be a cros
 
 AEGIS observes the live page using standard browser primitives:
 
-- **MutationObserver** — new nodes and attribute changes (incremental discovery).
-- **IntersectionObserver** — viewport visibility and proximity (prioritize what the user can see).
-- **ResizeObserver** — layout and size changes (catch lazy-loaded placements).
+- **MutationObserver**  new nodes and attribute changes (incremental discovery).
+- **IntersectionObserver**  viewport visibility and proximity (prioritize what the user can see).
+- **ResizeObserver**  layout and size changes (catch lazy-loaded placements).
 
 Candidates are queued, batched, and scored rather than acted on one-by-one.
 
@@ -153,8 +153,8 @@ Extraction emits a normalized, privacy-aware artifact. Example (cross-origin ifr
 
 Extraction runs inside the user's browsing experience, so it is built to be minimal and cheap:
 
-- **Privacy by design** — capture candidate regions, not full pages; prefer selected text and metadata over raw HTML; use ephemeral IDs; short retention windows (TTL); screenshot/raw-DOM/upload disabled by default.
-- **Runtime discipline** — cheap work first: batch mutations, prefilter, prioritize visible candidates, score before visual capture, debounce repeated captures, and apply backpressure under load.
+- **Privacy by design**  capture candidate regions, not full pages; prefer selected text and metadata over raw HTML; use ephemeral IDs; short retention windows (TTL); screenshot/raw-DOM/upload disabled by default.
+- **Runtime discipline**  cheap work first: batch mutations, prefilter, prioritize visible candidates, score before visual capture, debounce repeated captures, and apply backpressure under load.
 
 > **Mobile note.** On Android and iOS there is no DOM. The host integration supplies candidate creatives (text, image crops, landing URL, layout metadata) directly to the `CreativeExtractor`, which produces the same `CreativeSnapshot` shape.
 
@@ -168,9 +168,9 @@ The `RiskScoringEngine` is a **module host**, not a monolithic classifier. It ac
 
 A module targets one harm category (e.g. `scam`, `adult_content`, `gambling`, `phishing`, `counterfeit`, `deceptive_claim`) and declares itself in a manifest. Module types:
 
-- **`heuristic`** — JSON-configured rule sets (term lists, pattern matches). Cheap, fast, brittle.
-- **`ml`** — quantized on-device models (ONNX Runtime Web / TensorFlow.js / transformers.js for web; native runtimes on mobile).
-- **`hybrid`** — a combination of both.
+- **`heuristic`**  JSON-configured rule sets (term lists, pattern matches). Cheap, fast, brittle.
+- **`ml`**  quantized on-device models (ONNX Runtime Web / TensorFlow.js / transformers.js for web; native runtimes on mobile).
+- **`hybrid`**  a combination of both.
 
 The engine interacts with every module through one contract — `execute(signals) → ModuleResult` — and never inspects its internals. This **module opacity** means improving a detection model never requires touching the scoring pipeline.
 
