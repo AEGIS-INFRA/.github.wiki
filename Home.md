@@ -15,10 +15,11 @@ AEGIS CORE is a privacy-first AI safety SDK and policy engine. It helps develope
 1. [What Is AEGIS?](#1-what-is-aegis)
 2. [What Is AEGIS For?](#2-what-is-aegis-for)
 3. [What Problem Does AEGIS Solve?](#3-what-problem-does-aegis-solve)
-4. [What Design Principles Underlie AEGIS?](#4-what-design-principles-underlie-aegis)
-5. [How Does AEGIS Accomplish Its Goals?](#5-how-does-aegis-accomplish-its-goals)
-6. [History / Motivation of AEGIS](#6-history--motivation-of-aegis)
-7. [Learn More](#7-learn-more)
+4. [What Harmful Ads Does AEGIS Target?](#4-what-harmful-ads-does-aegis-target)
+5. [What Design Principles Underlie AEGIS?](#4-what-design-principles-underlie-aegis)
+6. [How Does AEGIS Accomplish Its Goals?](#5-how-does-aegis-accomplish-its-goals)
+7. [History / Motivation of AEGIS](#6-history--motivation-of-aegis)
+8. [Learn More](#7-learn-more)
 
 ---
 
@@ -86,7 +87,39 @@ Traditional ad blockers don't close this gap. They operate on coarse blocklists,
 
 ---
 
-## 4. What Design Principles Underlie AEGIS?
+## 4. What Harmful Ads Does AEGIS Target?
+ 
+AEGIS focuses on the *harmful subset* of advertising, not all ads. Coverage is delivered in **phases**, and each category is implemented as one or more registered detection modules (see Design Principles below), so new categories can be added without changing the pipeline.
+ 
+### Category roadmap
+ 
+**Phase 1 - launch categories**
+ 
+- **Scam & phishing** reward/prize scams, fake giveaways, investment and financial fraud, and credential-harvesting phishing lures.
+- **Adult & age-inappropriate content** sexual, suggestive, or otherwise age-inappropriate creatives, especially under child-safe and student profiles.
+- **Gambling & gambling-style promotions** betting, casino, and "spin to win" reward-loop creatives.
+
+**Phase 2 - expanded categories**
+ 
+- **Counterfeit & fake products** counterfeit goods and deceptive product promotions.
+- **Fake health & "miracle cure" products** unproven cures, miracle supplements, and unsupported health claims.
+- **AI-generated & misleading creatives** synthetic or deepfake-style ads engineered to look legitimate, plus other deliberately deceptive claims.
+> The phase split reflects rollout order, not a fixed boundary. Because detection is modular, further categories (e.g. malware / malvertising) can be added as registered modules over time, and the active set is governed per target profile.
+ 
+### Modality roadmap
+ 
+AEGIS analyzes creatives across modalities, rolled out in stages:
+ 
+| Stage | Modalities | Status |
+|-------|------------|--------|
+| Initial | **Text** (headline, body, CTA, and OCR'd text) and **image / creative** analysis | Phase 1 |
+| Later | **Video** placements (frame- and audio-derived signals) | Planned |
+ 
+Landing-URL / domain reputation and behavioral signals (placement, timing, interaction patterns) complement text and image analysis across all phases. **Video moderation is planned once the text-and-image pipeline is established.**
+ 
+---
+
+## 5. What Design Principles Underlie AEGIS?
 
 These principles are intended to be load-bearing they shape the API surface, the defaults, and what AEGIS will and won't do.
 
@@ -103,23 +136,23 @@ These principles are intended to be load-bearing they shape the API surface, the
 
 ---
 
-## 5. How Does AEGIS Accomplish Its Goals?
+## 6. How Does AEGIS Accomplish Its Goals?
 
 At a high level, AEGIS turns a piece of ad content into a decision through a fixed pipeline. Each stage is independently configurable, and any stage can short-circuit the rest (for example, an allowlisted domain skips classification entirely).
 
-### 5.1 The evaluation flow
+### 6.1 The evaluation flow
 
 1. **SDK integration** The host app initializes AEGIS with a `targetProfile` (audience), a `protectionLevel`, and a policy configuration, then hands candidate ad content to the engine.
 2. **Ad Creative Extraction** AEGIS gathers the signals it can from the content: text, image/creative data, the landing URL and its domain, and surrounding behavioral context (placement, timing, interaction patterns).
-3. **Risk Scoring** — Extracted signals are evaluated by a configurable set of registered **detection modules** — one or more per harm category (e.g. `phishing`, `adult`, `scam_investment`, `counterfeit`, `ai_generated_deceptive`), each rule-based, AI-based, or hybrid. The engine runs the modules enabled for the active profile and **fuses** their results into a single normalized **risk score** (`0.0`–`1.0`) plus the category reason codes that triggered. New categories are added simply by registering a module — the scoring pipeline itself doesn't change.
-4. **Policy-Aware Engine** — The score and reason codes are evaluated against the active policy and protection level to select and apply a decision: `allow`, `label`, `blur`, `block`, `escalate`, or `report`.
-5. **Metrics and audit** — The evaluation emits a structured event (score, decision, reason codes, latency — inputs hashed/redacted as configured) to local logs and any configured sinks.
-6. **Optional monitoring** — If enabled, audit events flow to a centralized dashboard for cross-fleet analytics, alerting, and threat intelligence.
+3. **Risk Scoring** Extracted signals are evaluated by a configurable set of registered **detection modules** one or more per harm category (e.g. `phishing`, `adult`, `scam_investment`, `counterfeit`, `ai_generated_deceptive`), each rule-based, AI-based, or hybrid. The engine runs the modules enabled for the active profile and **fuses** their results into a single normalized **risk score** (`0.0`–`1.0`) plus the category reason codes that triggered. New categories are added simply by registering a module the scoring pipeline itself doesn't change.
+4. **Policy-Aware Engine** The score and reason codes are evaluated against the active policy and protection level to select and apply a decision: `allow`, `label`, `blur`, `block`, `escalate`, or `report`.
+5. **Metrics and audit** The evaluation emits a structured event (score, decision, reason codes, latency inputs hashed/redacted as configured) to local logs and any configured sinks.
+6. **Optional monitoring** If enabled, audit events flow to a centralized dashboard for cross-fleet analytics, alerting, and threat intelligence.
 
 <img  height="700" alt="image" src="https://github.com/user-attachments/assets/86e118f1-7f66-482e-9784-c858f2c63a60" />
 
 
-### 5.2 A minimal integration (Web / JavaScript)
+### 6.2 A minimal integration (Web / JavaScript)
 
 > Package and method names below are **placeholders**. Replace them with the published names from the [API reference](#7-learn-more).
 
@@ -154,7 +187,7 @@ switch (result.action) {
 // result also includes: result.riskScore (0.0–1.0) and result.categories[]
 ```
 
-### 5.3 Core configuration
+### 6.3 Core configuration
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
@@ -167,7 +200,7 @@ switch (result.action) {
 | `timeoutMs` | number | `<default-ms>` | Max time for a single `evaluate()` before `fallback` applies. **TODO: confirm default.** |
 | `onAudit` | function | none | Callback invoked with the structured audit event for each evaluation. |
 
-### 5.4 Decision result shape
+### 6.4 Decision result shape
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -182,7 +215,7 @@ switch (result.action) {
 
 ---
 
-## 6. History / Motivation of AEGIS
+## 7. History / Motivation of AEGIS
 
 AEGIS began from a simple observation: the most sophisticated ad-safety systems in the world are owned by the platforms that profit from advertising, and they protect only their own surfaces. Everyone else independent sites, small app developers, schools, and families was left to choose between heavy-handed ad blockers that hide everything, or no protection at all.
 
@@ -201,7 +234,7 @@ The long-term vision is for AEGIS to become **the trusted safety infrastructure 
 
 ---
 
-## 7. Learn More
+## 8. Learn More
 
 - [**Getting Started**](https://github.com/AEGIS-INFRA/.github/wiki/Getting-Started) — install, initialize, and run your first evaluation
 - [**How It Works**](https://github.com/AEGIS-INFRA/.github/wiki/How-It-Works) — pipeline stages, components, and data flow
