@@ -86,6 +86,15 @@ Typical adopters include developer platforms and app companies that embed third-
 
 AEGIS is **not** for: replacing your CMP/consent flow, performing general content moderation of user-generated posts, or acting as a complete parental-control suite on its own. It is a focused safety layer for *advertising and promotional content*.
 
+### 3.1 Audience roadmap
+
+Coverage is sequenced by who is least able to defend themselves, not by audience size.
+
+| | Audience | Profiles |
+|---|----------|----------|
+| **First** | **Minors** | `child_safe`, `student` |
+| Then | Everyone else, including older adults and workplace users | `general`, `enterprise` |
+
 ---
 
 ## 4. Threat Model and Roadmap
