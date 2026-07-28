@@ -58,21 +58,7 @@ Sections follow the resolution order in §4, so the page reads in the same seque
 
 A short, ordered pipeline of pure resolvers fed by the `ConfigurationProvider`.
 
-```mermaid
-flowchart TD
-    RA["RiskAssessment (from RiskScoringEngine)"] --> EC["Effective Config Resolver<br/>(applies precedence)"]
-    EC --> BC["Blocked-Category Check"]
-    BC --> AL["Allowlist Check"]
-    AL --> TR["Threshold Resolver → risk level"]
-    TR --> AM["Action Mapper → recommended action"]
-    AM --> CG["Confidence Gate"]
-    CG --> OV["Override Resolver"]
-    OV --> PC["Protection-Level Clamp"]
-    PC --> EB["Explanation Composer"]
-    EB --> D["Decision (binding)"]
-    D --> EA["▶ EnforcementAdapter"]
-    CP["ConfigurationProvider"] -. supplies .-> EC
-```
+<img width="300" alt="image" src="https://github.com/user-attachments/assets/709e8552-8952-49c0-9306-ecf84405b34b" />
 
 | Sub-component | Responsibility |
 |---------------|----------------|
