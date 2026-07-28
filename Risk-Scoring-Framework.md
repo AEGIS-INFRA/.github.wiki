@@ -46,41 +46,25 @@ Two browser constraints shape everything downstream: end-to-end P90 under 300 ms
 
 ## 2. Architecture
 
-```mermaid
-flowchart TD
-    SNAP["CreativeSnapshot (from CreativeExtractor)"] --> IA["Input Adapter validate / normalize"]
-    IA --> SE["Signal Extraction Layer → SignalBundle"]
-    SE --> SCHED["Progressive Inference Scheduler"]
-    SCHED --> H["Heuristic Rule Engine"]
-    SCHED --> M["ML Inference Adapter"]
-    SCHED --> X["Hybrid Module N"]
-    H --> FU["Multimodal Fusion Layer"]
-    M --> FU
-    X --> FU
-    FU --> TH["Context-Aware Thresholding"]
-    TH --> EB["Explanation Builder"]
-    EB --> RA["RiskAssessment"]
-    RA --> PE["▶ Policy Engine"]
-    REG["Module Registry + Integrity Manager"] -. governs .-> SCHED
-    DIAG["Diagnostics + Local Telemetry (opt-in)"] -. observes .-> RA
-```
+<img width="500" alt="Architecture diagram" src="https://github.com/user-attachments/assets/959e7dbd-ef05-4979-b929-1b9262dbe9b7" />
 
 | Component | Responsibility |
-|-----------|----------------|
+| --- | --- |
 | **Input Adapter** | Validates and normalizes the incoming `CreativeSnapshot`; rejects malformed input. |
-| **Signal Extraction Layer** | Derives a typed `SignalBundle` (text fields, OCR gate, lazy image handles, layout, behavioral, context). |
-| **Module Registry** | Catalog of registered modules with manifests, versions, integrity hashes. |
-| **Module Runtime Manager** | Loads, initializes, executes, unloads modules within declared budgets. |
+| **Signal Extraction Layer** | Derives a typed `SignalBundle` containing text fields, an OCR gate, lazy image handles, layout, behavioural data, and context. |
+| **Module Registry** | Catalog of registered modules with manifests, versions, and integrity hashes. |
+| **Module Runtime Manager** | Loads, initializes, executes, and unloads modules within declared budgets. |
 | **Heuristic Rule Engine** | Executes JSON rule sets for `heuristic` modules. |
-| **ML Inference Adapter** | Abstracts inference runtimes behind one `InferenceSession` interface. |
-| **Progressive Inference Scheduler** | Runs stages in cost order; applies early exit; materializes tensors on demand. |
-| **Multimodal Fusion Layer** | Merges `ModuleResult`s into per-category scores. |
-| **Context-Aware Thresholding** | Maps fused scores to risk levels via profile band tables. |
-| **Explanation Builder** | Composes rationale from triggered signals and evidence. |
-| **Model Integrity & Version Manager** | Verifies signatures and hashes; manages pinning and rollback. |
-| **Diagnostics & Local Telemetry** | Local per-session data; aggregated telemetry opt-in. |
+| **ML Inference Adapter** | Abstracts inference runtimes behind a single `InferenceSession` interface. |
+| **Progressive Inference Scheduler** | Runs stages in cost order, applies early exit, and materializes tensors on demand. |
+| **Multimodal Fusion Layer** | Merges `ModuleResult` objects into per-category scores. |
+| **Context-Aware Thresholding** | Maps fused scores to risk levels using profile band tables. |
+| **Explanation Builder** | Composes rationale from triggered signals and supporting evidence. |
+| **Model Integrity & Version Manager** | Verifies signatures and hashes and manages pinning and rollback. |
+| **Diagnostics & Local Telemetry** | Stores local per-session data; aggregated telemetry is opt-in. |
 
-**Module opacity.** The engine doesn't inspect module internals. It knows the manifest, the returned `ModuleResult`, and whether the module finished within budget. Nothing else. That's what lets a model be swapped without re-validating the pipeline.
+**Module opacity.** The engine doesn't inspect module internals. It knows the manifest, the returned `ModuleResult`, and whether the module finished within budget. Nothing else. That's what allows a model to be swapped without revalidating the pipeline.
+
 ---
 
 ## 3. Core Data Contracts
@@ -268,23 +252,8 @@ Canonical actions are the six on [Home](#): `allow`, `label`, `blur`, `block`, `
 
 ### 4.9 Lifecycle states
 
-```mermaid
-stateDiagram-v2
-    [*] --> UNREGISTERED
-    UNREGISTERED --> REGISTERED: manifest validated
-    REGISTERED --> LOADING: first use / prefetch
-    LOADING --> WARM: artifacts verified + warmed
-    LOADING --> QUARANTINED: hash / signature fail
-    WARM --> ACTIVE: scoring request
-    ACTIVE --> WARM: result returned
-    ACTIVE --> DEGRADED: timeout / non-fatal error
-    DEGRADED --> WARM: retry next scan
-    WARM --> DISABLED: profile disables module
-    DISABLED --> WARM: profile re-enables
-    WARM --> UNLOADED: unload / remove
-    QUARANTINED --> [*]
-    UNLOADED --> [*]
-```
+<img width="781" alt="image" src="https://github.com/user-attachments/assets/ffd193de-2c4e-46d6-ac8f-0558d1653539" />
+
 
 | State | Meaning |
 |-------|---------|
