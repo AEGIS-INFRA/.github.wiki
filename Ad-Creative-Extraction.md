@@ -36,10 +36,10 @@ This separation creates a clean boundary: detection identifies the surface, extr
 
 The extraction layer optimizes for six properties, in tension with one another:
 
-- **Broad recall.** Find ad surfaces in all their shapes — iframes, native cards, overlays, recommendation widgets, video units, canvas surfaces, Shadow DOM components  not just `<iframe>`s.
+- **Broad recall.** Find ad surfaces in all their shapes  iframes, native cards, overlays, recommendation widgets, video units, canvas surfaces, Shadow DOM components  not just `<iframe>`s.
 - **Explainability.** Every candidate records *why* it looked ad-like (which signals fired, with what weight), so detection is auditable rather than a black box.
 - **Determinism.** The same page state produces the same snapshot, so captures can be replayed, debugged, and tested.
-- **Honest partial extraction.** When the browser blocks full access, capture what's permitted and *say so* — never fail silently or over-capture the page.
+- **Honest partial extraction.** When the browser blocks full access, capture what's permitted and *say so*  never fail silently or over-capture the page.
 - **Privacy.** Capture candidate regions, not whole pages; prefer metadata over raw content; keep everything local by default.
 - **Runtime safety.** Do cheap work first; never block rendering, drain battery, or flood the runtime.
 
@@ -51,20 +51,9 @@ The guiding principle: capture enough to understand the creative, but no more th
 
 At a high level, the layer observes the page, discovers candidate nodes, **scores and gates each node**, groups the survivors into one candidate per creative, assigns an access mode, extracts the best available representation, and emits a structured snapshot to the scoring engine.
 
-```mermaid
-flowchart TD
-    P["Live page · DOM · iframes · Shadow DOM · canvas · video"] --> OBS["MutationObserver"]
-    OBS --> Q["Candidate queue (batched)"]
-    Q --> DISC["Candidate discovery"]
-    DISC --> SCORE["Ad-likelihood scoring (per node)"]
-    SCORE --> GATE{"score ≥ detection.adLikelihoodThreshold?"}
-    GATE -- "No" --> DROP["Drop / count as candidate.below_threshold"]
-    GATE -- "Yes" --> GRP["Grouping & deduplication (survivors only)"]
-    GRP --> AM["Access-mode assignment"]
-    AM --> EX["Extraction (access-mode dispatch)"]
-    EX --> SNAP["CreativeSnapshot"]
-    SNAP --> RSE["▶ Risk Scoring Engine"]
-```
+<img width="350"  alt="image" src="https://github.com/user-attachments/assets/a877c1ca-2840-4b09-b493-e23ad9dee802" />
+
+
 
 > **Ordering note.** Scoring runs **before** grouping. `CandidateDetector.evaluateBatch` scores and threshold-gates each discovered node, then calls `groupCandidates()` on the nodes that survive. Grouping therefore operates on a smaller set than raw discovery, but scoring runs on every node the opposite of the cost model an earlier revision of this page implied.
 
@@ -220,16 +209,8 @@ A single ad often spans several nodes  an outer slot wrapper, an `iframe`, a con
 
 Grouping runs on **nodes that have already been scored and cleared the threshold**. The detector performs **candidate boundary analysis** (bounds overlap, visual quality, text/CTA coverage), runs a **duplicate/stability check** within `detection.dedupeWindowMs`, and either reuses/updates an existing candidate or creates a new one  collapsing the cluster into **one normalized `AdCandidate` per creative**.
 
-```mermaid
-flowchart LR
-    RAW["Scored nodes above threshold"] --> CBA["Candidate boundary analysis<br/>(bounds · overlap · visual quality · text/CTA coverage)"]
-    CBA --> DUP["Duplicate detection + stability check<br/>(detection.dedupeWindowMs)"]
-    DUP --> SAME{"Same creative?"}
-    SAME -- "Yes" --> REUSE["Reuse / update existing candidate"]
-    SAME -- "No" --> NEW["Create new candidate"]
-    REUSE --> NORM["Normalized AdCandidate"]
-    NEW --> NORM
-```
+<img width="8192" alt="image" src="https://github.com/user-attachments/assets/0aec0ed4-d696-4ee7-8d83-94cc590981b0" />
+
 
 ### 4.5 The scoring model
 
@@ -322,25 +303,13 @@ Partial extraction is acceptable **when explicit**. A snapshot that records "cro
 Once a candidate clears the threshold and its access mode is assigned, the `CreativeExtractor` converts the `AdCandidate` into a `CreativeSnapshot`. Extraction is deterministic, privacy-aware, and explicit about partial results  it is the normalization step that prepares artifacts for scoring.
 
 ### 6.1 Access-mode dispatch
+<img width="900" alt="image" src="https://github.com/user-attachments/assets/fe86ba2e-f1be-4c37-a9fc-9a4d0d5840b2" />
 
-```mermaid
-flowchart LR
-    C["AdCandidate"] --> M{"accessMode"}
-    M --> A["dom_subtree_accessible ✅ live"] --> A2["DOM text · href/src · frame text"]
-    M --> B["cross_origin_iframe_metadata_only ✅ live"] --> B2["iframe src · bounds"]
-    M --> D["shadow_host_only ⚠ unreachable"] --> D2["host metadata"]
-    M --> E["canvas_region_only ⚠ unreachable"] --> E2["bounds only without capture"]
-    M --> F["video_container_only ⚠ unreachable"] --> F2["player metadata"]
-    A2 --> S["CreativeSnapshot"]
-    B2 --> S
-    D2 --> S
-    E2 --> S
-    F2 --> S
-```
+
 
 ### 6.2 Extraction fidelity
 
-A faithful snapshot captures the **primary message, disclosure label, call to action, destination metadata, and visible bounds** where available — and avoids unrelated article text, navigation, comments, or neighboring widgets. Visual assets are captured only where `creativeExtraction.captureScreenshot` is enabled and the region is same-origin. The richness varies by access mode:
+A faithful snapshot captures the **primary message, disclosure label, call to action, destination metadata, and visible bounds** where available  and avoids unrelated article text, navigation, comments, or neighboring widgets. Visual assets are captured only where `creativeExtraction.captureScreenshot` is enabled and the region is same-origin. The richness varies by access mode:
 
 - A DOM-accessible **native card** yields text, link URLs, image references, and geometry.
 - A cross-origin **iframe** yields the frame `src`, bounds, and a nearby disclosure label detected on the host page  but no internal DOM and no crop.
