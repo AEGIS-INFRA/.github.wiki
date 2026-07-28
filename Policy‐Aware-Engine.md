@@ -345,70 +345,37 @@ All under the §6.2 matrix.
 
 ## 13. Engine Procedure
 
-```
-EVALUATE(assessment, context) → Decision
+```text
+EVALUATE(assessment, context) -> Decision
 
-  1. cfg ← effective config for context          (precedence merge, §10)
+    config          <- GET_EFFECTIVE_CONFIG(context)
+    blockedCategory <- FIND_BLOCKED_CATEGORY(assessment, config.blockedCategories)
 
-  2. blocked ← first category in assessment where
-                 level ≠ none and category ∈ cfg.blockedCategories
-     if blocked:
+    if blockedCategory exists:
         return DECISION(block, source: policy, reason: category_blocked,
-                        alsoReport: cfg.protectionLevel = strict)
+                        alsoReport: config.protectionLevel = strict)
 
-  3. if context.sourceDomain matches cfg.allowedDomains:
+    if DOMAIN_IS_ALLOWED(context.sourceDomain, config.allowedDomains):
         return DECISION(allow, source: allowlist, riskScore: null)
 
-  4. for each category: RESOLVE_LEVEL using cfg      (§6.1)
-     top ← most severe result
+    highestRisk <- MOST_SEVERE(RESOLVE_LEVEL(category, config) for each category)
 
-  5. action ← ACTION_FOR(top.level, top.category, cfg)      (§6.3)
+    action <- ACTION_FOR(highestRisk.level, highestRisk.category, config)
+    action <- CONFIDENCE_GATE(action, assessment.confidence, config)
+    action <- APPLY_OVERRIDES(action, assessment, context, config)
+    clamp  <- CLAMP(action, config.protectionLevel)
 
-  6. action ← CONFIDENCE_GATE(action, assessment.confidence, cfg)   (§7)
+    return DECISION(clamp.action, clamp.downgradedFrom, clamp.alsoReport,
+                    appliedThreshold: highestRisk.appliedThreshold,
+                    explanation: COMPOSE_EXPLANATION(assessment, config))
 
-  7. action ← APPLY_OVERRIDES(action, assessment, context, cfg)     (§8)
 
-  8. action, downgradedFrom, alsoReport ← CLAMP(action, cfg.protectionLevel)  (§9)
+GUARANTEE
 
-  9. return DECISION(action, downgradedFrom, alsoReport,
-                     appliedThreshold: top.appliedThreshold,
-                     explanation: COMPOSE(assessment, cfg))         (§11)
-
-  Purity: the same (assessment, context, config) always yields the same
-  Decision. No I/O, no hidden state, nothing thrown to the caller.
+    Same assessment, context, and config always yield the same Decision.
+    No I/O, no hidden state, no errors thrown to the caller.
 ```
 
-Note step 2 reads `category`, matching the `CategoryResult` contract in Risk Scoring §3.4.
-
----
-
-## 14. Configuration
-
-Plain object under the `policy` namespace, alongside `detection`, `creativeExtraction`, and `riskScoring`. No `aegis.` prefix.
-
-| Property | Type | Proposed | Description |
-|----------|------|----------|-------------|
-| `policy.targetProfile` | `enum` | `general` | Active target profile; selects threshold sets. |
-| `policy.protectionLevel` | `enum` | `block` | Enforcement ceiling: `off`, `monitor`, `label`, `blur`, `block`, `strict`. |
-| `policy.childSafeMode.enabled` | `boolean` | `false` | Forces strict thresholds and `block` fallbacks; implied by `child_safe`. |
-| `policy.allowedDomains` | `string[]` | `[]` | Trusted sources, resolved to `allow`. |
-| `policy.blockedCategories` | `string[]` | `[]` | Categories always blocked. |
-| `policy.overrides.showOnce.enabled` | `boolean` | `true` | Allow bounded show-once overrides. |
-| `policy.sensitivity` | `float` | `0.0` | Threshold nudge in `[-0.5, 0.5]`. |
-| `riskScoring.threshold.{label,blur,block}` | `float` | `0.40 / 0.60 / 0.80` | Global baseline, used only where no per-category threshold exists (§6.4). |
-| `riskScoring.confidence.minForAutoAction` | `enum` | `medium` | Below this, non-`allow` downgrades to `escalate`. |
-
-```js
-const config = {
-  policy: {
-    targetProfile: "child_safe",
-    protectionLevel: "block",
-    allowedDomains: ["blog.example.com"],
-    blockedCategories: ["gambling"],
-    sensitivity: 0.0,
-  }
-};
-```
 
 ---
 
