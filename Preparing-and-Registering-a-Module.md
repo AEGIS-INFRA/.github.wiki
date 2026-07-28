@@ -82,20 +82,8 @@ These constraints are the design envelope. **Accuracy is optimized within the bu
 
 ## 2. Module Preparation Lifecycle
 
-```mermaid
-flowchart LR
-    A["1 · Design goals<br/>+ constraints"] --> B["2 · Dataset"]
-    B --> C["3 · Taxonomy<br/>+ signals"]
-    C --> D["4 · Architecture"]
-    D --> E["5 · Training"]
-    E --> F["6 · Compression"]
-    F --> G["7 · Export +<br/>bundle"]
-    G --> H["8 · Calibration"]
-    H --> I["9 · Evaluation"]
-    I --> J["10 · execute()"]
-    J --> K["11 · Register"]
-    K --> L["▶ Live in engine"]
-```
+<img width="8192" alt="image" src="https://github.com/user-attachments/assets/951f7f99-eb0a-4490-a52f-5077df802b64" />
+
 
 Each stage is gated by the previous one's output. You cannot pick an architecture before the size/latency budget is fixed (Step 1), and you cannot calibrate before you have a trained model (Step 5).
 
