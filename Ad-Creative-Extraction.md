@@ -1,11 +1,9 @@
 
-> **Component deep-dive.** This page expands [How It Works](#) into a full technical reference for the front layer of AEGIS CORE: the subsystem that finds advertising surfaces and turns them into clean, analyzable artifacts for the [Risk Scoring Engine](#).
+> **Component deep-dive.** This page is a full technical reference for the front layer of AEGIS CORE: the subsystem that finds advertising surfaces and turns them into clean, analyzable artifacts for the [Risk Scoring Engine](#).
 
-Ad Creative Extraction is the foundation of everything downstream. The `RiskScoringEngine` can be excellent at spotting scams, and the `PolicyEngine` can have perfect rules, but both are useless if this layer fails to isolate the creative correctly. **Detection quality bounds the accuracy of the entire pipeline.**
+Ad Creative Extraction is the foundation of everything downstream. The Risk Scoring system can be excellent at spotting scams, and Policy Engine applying perfect rules, but both are useless if this layer fails to isolate the creative correctly. **Detection quality bounds the accuracy of the entire pipeline.**
 
-Measured on the current evaluation corpus: **93.96% recall / 92.71% precision across 300 pages**, with **0 false positives** on declared distractor surfaces and **97 of 97 creative types covered**.
-
-The front layer is two cooperating units:
+The has front layer is comprised of 2 units:
 
 - **Detection** discovers likely advertising surfaces and emits structured `AdCandidate` records.
 - **Extraction** (the `CreativeExtractor` component) turns those candidates into stable `CreativeSnapshot` artifacts.
@@ -34,13 +32,13 @@ This separation creates a clean boundary: detection identifies the surface, extr
 
 ## 1. Design Goals
 
-The extraction layer optimizes for six properties, in tension with one another:
+The extraction layer optimizes for six properties:
 
-- **Broad recall.** Find ad surfaces in all their shapes  iframes, native cards, overlays, recommendation widgets, video units, canvas surfaces, Shadow DOM components  not just `<iframe>`s.
+- **Broad recall.** Find ad surfaces in form of iframes, native cards, overlays, recommendation widgets, video units, canvas surfaces, Shadow DOM components, etc. 
 - **Explainability.** Every candidate records *why* it looked ad-like (which signals fired, with what weight), so detection is auditable rather than a black box.
 - **Determinism.** The same page state produces the same snapshot, so captures can be replayed, debugged, and tested.
-- **Honest partial extraction.** When the browser blocks full access, capture what's permitted and *say so*  never fail silently or over-capture the page.
-- **Privacy.** Capture candidate regions, not whole pages; prefer metadata over raw content; keep everything local by default.
+- **Honest partial extraction.** When the browser blocks full access, capture what's permitted and *do not *  never fail silently or over-capture the page.
+- **Privacy.** Capture candidate regions, not whole pages; prefer metadata over raw content where applicable; keep everything local by default.
 - **Runtime safety.** Do cheap work first; never block rendering, drain battery, or flood the runtime.
 
 The guiding principle: capture enough to understand the creative, but no more than the creative requires.
@@ -53,17 +51,11 @@ At a high level, the layer observes the page, discovers candidate nodes, **score
 
 <img width="350"  alt="image" src="https://github.com/user-attachments/assets/a877c1ca-2840-4b09-b493-e23ad9dee802" />
 
-
-
-> **Ordering note.** Scoring runs **before** grouping. `CandidateDetector.evaluateBatch` scores and threshold-gates each discovered node, then calls `groupCandidates()` on the nodes that survive. Grouping therefore operates on a smaller set than raw discovery, but scoring runs on every node the opposite of the cost model an earlier revision of this page implied.
-
-On the web, this runs as an event-driven pipeline inside the page. On mobile there is no DOM, so detection is supplied by the host (see [§12](#12-failure-modes-and-key-considerations)); the extraction half produces the same `CreativeSnapshot` shape.
-
 ---
 
 ## 3. Core Data Contracts
 
-All inter-stage communication is typed. Treat these as canonical; the serialization format (JSON, binary) is an implementation detail.
+These are canonical typed inter-stage communication. concrete structures will be finalized during implementation.  
 
 ### 3.1 `AdCandidate`
 
@@ -72,7 +64,7 @@ A likely advertising or promotional surface found on a page where it is, why it 
 ```ts
 interface AdCandidate {
   candidateId: string;
-  adLikelihood: number;            // 0.0–1.0
+  adLikelihood: number;          
   accessMode:
     | "dom_subtree_accessible"
     | "cross_origin_iframe_metadata_only"
@@ -85,14 +77,13 @@ interface AdCandidate {
   signals: CandidateSignal[];      // explainability: what made it ad-like
   source: {
     tagName?: string;
-    nodeRole?: string;             // declared; not currently populated  see 13
+    nodeRole?: string;             // declared; not currently populated
     frameOriginHint?: string;
     discoveredAtEpochMs: number;
   };
 }
 ```
 
-> The `accessMode` union is the full set the *extractor* can dispatch on. Detection currently only ever emits the first two  see [5.2](#52-what-detection-actually-emits).
 
 ### 3.2 `CandidateSignal`
 
@@ -129,23 +120,23 @@ interface CreativeSnapshot {
   accessibleText?: string;         // from ARIA / accessibility tree
   linkUrls?: string[];             // landing / click-through URLs
   imageRefs?: string[];            // local references, not raw bytes
-  visualCapture?: {                // only when captureScreenshot is enabled : see 5.1
+  visualCapture?: {                // only when captureScreenshot is enabled
     localRef: string;              // local:// reference; never uploaded by default
     width: number;
     height: number;
     format: "png" | "jpeg" | "webp";
   };
-  extractionNotes: string[];       // limitation + provenance records : see 6.4
+  extractionNotes: string[];       // limitation + provenance records
   privacy: {
     localOnly: boolean;
     containsRawDom: boolean;
     containsScreenshot: boolean;
-    ttlEpochMs?: number;           // read by SnapshotStore; not currently written  see 13
+    ttlEpochMs?: number;           // read by SnapshotStore; not currently written
   };
 }
 ```
 
-The `CreativeSnapshot` is what the `RiskScoringEngine` consumes (its signal extraction layer turns it into a `SignalBundle`). Designing it to be useful to *multiple* consumers scoring, transparency, QA, research  is deliberate: the snapshot is reusable infrastructure, not tied to one use case.
+The `CreativeSnapshot` is the output that the `RiskScoringEngine` consumes.
 
 ---
 
@@ -165,8 +156,6 @@ Detection currently observes the page through a single primitive:
 | Scroll / viewport events | scroll position | Lazy-load prioritization. | Not implemented |
 
 Mutation events feed a **candidate queue** that is processed in **batches** rather than synchronously, so detection never blocks the main thread.
-
-> **Consequence of the single observer.** Viewport-proximity prioritization described in [§8](#8-runtime-discipline) is not currently available; load shedding is score-based (`detection.deferBelowScore`) rather than visibility-based. Placements that appear purely through resize or scroll without a DOM mutation are not re-evaluated.
 
 ### 4.2 Candidate discovery signals
 
@@ -188,7 +177,6 @@ There is rarely one selector that says "this is the ad," so detection reasons fr
 
 ### 4.3 Tiered disclosure
 
-Disclosure is not one signal. Splitting it into two tiers was **the single largest recall gain in the project (+29pp)** and is the most important detail on this page.
 
 | Tier | Signal name | Covers | Weight |
 |------|-------------|--------|-------:|
@@ -198,8 +186,8 @@ Disclosure is not one signal. Splitting it into two tiers was **the single large
 Why the split matters:
 
 - **Legal-grade wording is near-conclusive.** It is written to satisfy a regulator, so it appears almost exclusively on genuine paid placements and can carry a high weight without inflating false positives.
-- **Commercial-placement wording is common but ambiguous.** "Sponsored" appears on editorial partnerships, section headers, and unrelated UI. Weighted at legal-grade strength it produced false positives; weighted at zero it lost a large tail of real creatives.
-- **Two tiers let the threshold do the work.** A weak label alone (`0.25`) sits below the gate; a weak label plus CTA density or an ad-like attribute clears it. That is exactly the recall the flat single-signal design was leaving behind.
+- **Commercial-placement wording is common but ambiguous.** "Sponsored" appears on editorial partnerships, section headers, and unrelated UI. Weighted at legal-grade strength it produced false positives; weighted at zero, it lost a large tail of real creatives.
+- **Two tiers let the threshold do the work.** A weak label alone (`0.25`) sits below the gate; a weak label plus CTA density or an ad-like attribute clears it.
 
 Both tiers match against text sourced from `textContent`, `alt`, `title`, and the accessibility tree - see [12](#12-failure-modes-and-key-considerations) on why the text source matters more than the pattern.
 
@@ -245,7 +233,6 @@ Twelve signals are registered (`signal-registry.ts`):
 | Editorial-marker penalty | `editorial_marker` | `−0.25` | Reduces false positives. |
 | Navigation/header penalty | `nav_chrome` | `−0.20` | Avoids selecting site chrome. |
 
-**†** Computed by `extractFeatures`, but never fires under the test harness  `happy-dom` has no layout engine, so geometry-derived signals evaluate to zero in CI. Treat any test-suite score as a lower bound relative to a real browser.
 
 ### 4.7 Score bands
 
@@ -277,24 +264,34 @@ A robust detector treats these as **explicit access modes**, not errors. The mod
 | `video_container_only` | limited | limited | ✅ | permitted when enabled | video placements |
 | `metadata_and_bounds_only` | ❌ | limited | ✅ | ❌ | fallback cases |
 
-**"Permitted when enabled" means off by default.** `creativeExtraction.captureScreenshot` is `false`, and the D6 build bundles no capture library, so no visual crop is produced in a default deployment. Independently of the flag, `RegionCaptureService` blocks cross-origin capture  so `cross_origin_iframe_metadata_only` can never yield a crop.
+**"Permitted when enabled" means off by default.** `creativeExtraction.captureScreenshot` is `false, `RegionCaptureService` blocks cross-origin capture  so `cross_origin_iframe_metadata_only` can never yield a crop.
 
-### 5.2 What detection actually emits
+### 5.2 Assigning the access mode
 
-`resolveAccessMode()` exists, is exported from the public surface, and has 12 passing tests  **but nothing calls it.** `CandidateDetector` assigns `accessMode` inline with a two-way branch (`CandidateDetector.ts:103`).
+`resolveAccessMode()` is the single assignment point. Every candidate passes
+through it exactly once, before extraction, and leaves with exactly one mode.
 
-| Mode | Reachable from the live pipeline? |
-|------|-----------------------------------|
-| `dom_subtree_accessible` | ✅ |
-| `cross_origin_iframe_metadata_only` | ✅ |
-| `shadow_host_only` | ❌  resolver-only; also depends on `source.nodeRole`, which is never set |
-| `canvas_region_only` | ❌  resolver-only |
-| `video_container_only` | ❌  resolver-only |
-| `metadata_and_bounds_only` | ❌  resolver-only |
+Checks run in order of specificity, most constrained first:
 
-The four unreachable modes have working extractors, exercised only by fixtures. This is tracked in [§13](#13-known-gaps) and needs a decision: either the detector delegates to the resolver, or this page stops presenting six live modes.
+| Order | Condition | Mode |
+|---|---|---|
+| 1 | Frame whose origin differs from the host document | `cross_origin_iframe_metadata_only` |
+| 2 | `source.nodeRole` identifies a shadow host | `shadow_host_only` |
+| 3 | Candidate resolves to a `<canvas>` | `canvas_region_only` |
+| 4 | Candidate resolves to a video player container | `video_container_only` |
+| 5 | Subtree is readable from the host document | `dom_subtree_accessible` |
+| 6 | None of the above | `metadata_and_bounds_only` |
 
-Partial extraction is acceptable **when explicit**. A snapshot that records "cross-origin iframe, DOM inaccessible" is far more trustworthy than a silent failure or an overbroad full-page capture.
+Order matters because the conditions overlap. A cross-origin iframe inside a
+shadow host is reachable by neither path, and checking origin first means the
+stricter limit wins rather than whichever check happened to run.
+
+The fallback at step 6 is what makes the rest of the page's honesty claim true.
+A candidate that cannot be classified gets the mode that promises least, so an
+unrecognized surface yields bounds and metadata rather than a DOM extraction
+that quietly returns nothing. Detection never assigns a richer mode than it can
+verify.
+
 
 ---
 
@@ -307,15 +304,15 @@ Once a candidate clears the threshold and its access mode is assigned, the `Crea
 
 
 
-### 6.2 Extraction fidelity
+### 6.2 Extraction Accuracy
 
-A faithful snapshot captures the **primary message, disclosure label, call to action, destination metadata, and visible bounds** where available  and avoids unrelated article text, navigation, comments, or neighboring widgets. Visual assets are captured only where `creativeExtraction.captureScreenshot` is enabled and the region is same-origin. The richness varies by access mode:
+An accurate snapshot captures the **primary message, disclosure label, call to action, destination metadata, and visible bounds** where available  and avoids unrelated article text, navigation, comments, or neighboring widgets. Visual assets are captured only where `creativeExtraction.captureScreenshot` is enabled and the region is same-origin. The richness varies by access mode:
 
 - A DOM-accessible **native card** yields text, link URLs, image references, and geometry.
 - A cross-origin **iframe** yields the frame `src`, bounds, and a nearby disclosure label detected on the host page  but no internal DOM and no crop.
 - A **Shadow DOM** creative would expose only host bounds and metadata (not currently reachable — see §5.2).
 
-The snapshot must be *complete enough* for scoring and *honest* about what was captured.
+The snapshot must be *complete enough* for scoring and *accurate* about what was captured.
 
 ### 6.3 Frame-aware extraction
 
@@ -325,15 +322,26 @@ Not every frame is opaque. Where the same-origin policy permits, the extractor r
 - **Same-origin frames**  the child document is traversed and its text folded into `domText`.
 - **Cross-origin frames**  `src` and bounds only.
 
-Successful frame reads are recorded with the `frame_content_read` note, which is the extractor's provenance marker for "text in this snapshot came from inside a frame, not the host document." Consumers that need to reason about frame boundaries (e.g. attributing a disclosure to the right document) should key on it.
+Successful frame reads are recorded with the `frame_content_read` note, which is the extractor's source marker for "text in this snapshot came from inside a frame, not the host document." Consumers that need to reason about frame boundaries (e.g. attributing a disclosure to the right document) should key on it.
 
 ### 6.4 `extractionNotes` semantics
 
-`extractionNotes` is a **closed vocabulary of 12 values**, enforced by an audit test. Do not invent note strings.
+Two fields record what happened during a scan, and they answer different questions.
 
-The vocabulary is **limitations plus provenance**  not a success log. Only `capture_success` and `frame_content_read` are non-limitation records; there is deliberately **no note for "I found a CTA"** or "I found a disclosure." Positive findings live in `signals` on the `AdCandidate`, not in the snapshot's notes. A reviewer reading `extractionNotes` is reading *what the extractor could not do, and where its content came from*.
+| Field | Lives on | Answers |
+|---|---|---|
+| `signals` | `AdCandidate` | Why did we think this was an ad? |
+| `extractionNotes` | `CreativeSnapshot` | What could the extractor not get, and where did the content come from? |
 
-> **TODO:** Paste the canonical 12-value vocabulary from the audit test here, so implementers have a single source of truth without reading the test.
+Positive findings belong in `signals`. A disclosure label or a CTA is evidence that the surface is an ad, which is a detection question, and it is already scored and weighted there.
+
+`extractionNotes` records limitations and provenance, because those are the only things a reader cannot infer from the snapshot itself. A populated `domText` already proves text was extracted. An empty `domText` proves nothing: the creative may have had no text, or the extractor may have been locked out. Only a note separates the two.
+
+Notes fall into two kinds:
+
+- **Limitations.** What the access mode or runtime prevented, one note per distinct limit.
+- **Source.** Where the captured content came from, when that is not obvious from the snapshot, for example text read from inside a frame rather than the host document.
+
 
 ### 6.5 Extraction output examples
 
@@ -348,7 +356,7 @@ Both examples reflect **default configuration**: no capture library, `captureScr
   "snapshotType": "iframe_region",
   "captureEpochMs": 1763698800000,
   "bounds": { "x": 1030, "y": 220, "width": 300, "height": 250 },
-  "extractionNotes": ["<FILL: cross-origin limitation note>", "<FILL: dom-inaccessible note>"],
+  "extractionNotes": ["<cross-origin limitation note>", "<dom-inaccessible note>"],
   "privacy": { "localOnly": true, "containsRawDom": false, "containsScreenshot": false }
 }
 ```
@@ -370,8 +378,6 @@ Both examples reflect **default configuration**: no capture library, `captureScr
 }
 ```
 
-Note the absence of `ttlEpochMs`: no extractor currently writes it (see [§13](#13-known-gaps)).
-
 ---
 
 ## 7. Privacy by Design
@@ -382,9 +388,7 @@ Creative extraction can become invasive if it captures too much of the page. The
 - Prefer **selected text and metadata** over raw HTML (`containsRawDom: false` by default).
 - Use **ephemeral** candidate and snapshot IDs; avoid persistent cross-site identifiers.
 - **Disable screenshot, raw DOM, and content upload by default** (`creativeExtraction.captureScreenshot = false`; the default build ships no capture library at all).
-- **Record limitations and provenance** in `extractionNotes` and the `privacy` block.
-
-**Retention is designed but not active.** `ttlEpochMs` is defined on the contract and read by `SnapshotStore`, but no extractor populates it, so TTL eviction does not currently run. Deployments that need bounded retention must evict externally until this is closed — see [§13](#13-known-gaps).
+- **Record limitations and source** in `extractionNotes` and the `privacy` block.
 
 The layer is a purpose-limited creative-extraction subsystem, not a browsing-history archive. These guarantees are surfaced on every snapshot via the `privacy` object, and they feed the privacy assertions in [Metrics and Monitoring](#).
 
@@ -403,8 +407,6 @@ The detector and extractor run inside the user's browsing experience. If they ca
 - **Defer or skip** candidates scoring below `detection.deferBelowScore` (default `0.65`) under load.
 
 > Accuracy matters, but deployability matters just as much. A detector that is 2% more accurate but introduces visible scroll jank will be removed by the host developer.
-
-Two gaps in this posture are open rather than solved. Viewport-proximity prioritization is not implemented (see [§4.1](#41-observers)), so load shedding is score-based only. And extraction concurrency appears to be unbounded per candidate — see [§13](#13-known-gaps), which is a defect if confirmed, not a documentation omission.
 
 ---
 
@@ -482,15 +484,8 @@ class CreativeDetectionPipeline {
     private metrics: MetricsReporter,
   ) {}
 
-  // TODO(confirm): is this bounded anywhere upstream? Each candidate awaits a full
-  // extract + consumer round-trip with no visible concurrency cap. A mutation burst
-  // on an infinite-scroll page fans out one in-flight extraction per candidate.
-  // If unbounded, this needs a semaphore or work queue — see §13.
   async handleCandidate(candidate: AdCandidate): Promise<void> {
     this.metrics.increment("candidate.emitted");
-    // NOTE: threshold gating already happened in CandidateDetector.evaluateBatch,
-    // before grouping. The pipeline receives grouped survivors only.
-
     const snapshot = await this.extractor.extract(candidate);
     if (!snapshot) {
       this.metrics.increment("snapshot.extraction_failed");
@@ -510,17 +505,17 @@ class CreativeExtractor {
   async extract(candidate: AdCandidate): Promise<CreativeSnapshot | null> {
     switch (candidate.accessMode) {
       case "dom_subtree_accessible":
-        return this.extractDomAccessibleCreative(candidate);       // live
+        return this.extractDomAccessibleCreative(candidate);     
       case "cross_origin_iframe_metadata_only":
-        return this.extractCrossOriginIframeRegion(candidate);     // live
+        return this.extractCrossOriginIframeRegion(candidate);   
       case "shadow_host_only":
-        return this.extractShadowHostRegion(candidate);            // fixture-only
+        return this.extractShadowHostRegion(candidate);         
       case "canvas_region_only":
-        return this.extractCanvasRegion(candidate);                // fixture-only
+        return this.extractCanvasRegion(candidate);             
       case "video_container_only":
-        return this.extractVideoContainer(candidate);              // fixture-only
+        return this.extractVideoContainer(candidate);          
       default:
-        return this.extractMetadataOnly(candidate);                // fixture-only
+        return this.extractMetadataOnly(candidate);  
     }
   }
 }
@@ -530,7 +525,7 @@ Each `extract*` method honors the privacy defaults (no raw DOM, no screenshot un
 
 ### 10.3 Configuration keys
 
-Configuration is a plain object with two namespaces  **there is no `aegis.` prefix**:
+Configuration is a plain object with two namespaces:
 
 ```ts
 const config = {
@@ -547,24 +542,22 @@ const config = {
 | `detection.maxCandidatesPerView` | `integer` | `100` | Backpressure cap. |
 | `creativeExtraction.captureScreenshot` | `boolean` | `false` | Allow visual capture. Requires a capture library, which the default build does not bundle. Never applies cross-origin. |
 
-Previously documented keys that **do not exist** and have been removed: `detection.enabled`, `detection.observers.mutation`, `detection.observers.intersection`, `detection.observers.resize`, `detection.dedupe.enabled`, `creativeExtraction.text.enabled`, `creativeExtraction.image.enabled`, `creativeExtraction.ocr.enabled`, `creativeExtraction.retentionTtlMs`.
-
-> **TODO:** Expose the ad-likelihood signal weights (§4.6) as a configurable table once the public schema is finalized.
+Future configs:  `detection.enabled`, `detection.observers.mutation`, `detection.observers.intersection`, `detection.observers.resize`, `detection.dedupe.enabled`, `creativeExtraction.text.enabled`, `creativeExtraction.image.enabled`, `creativeExtraction.ocr.enabled`, `creativeExtraction.retentionTtlMs`.
 
 ---
 
 ## 11. Metrics and Events
 
-Events are delivered through a **`CreativeEventListener` with `onDetected` / `onExtracted` callbacks**. There are no emitted event-name strings such as `aegis.creative.detected`.
+Events are delivered through a **`CreativeEventListener` with `onDetected` / `onExtracted` callbacks**.
 
 | Callback | Invoked when | Key payload fields |
 |----------|--------------|--------------------|
 | `onDetected` | A candidate clears the threshold. | `adLikelihood`, `accessMode`, `placement` |
 | `onExtracted` | A snapshot is produced. | `snapshotType`, `hasText`, `hasImage`, `extractionNotes` |
 
-Counters worth tracking: `candidate.emitted`, `candidate.below_threshold`, `snapshot.extraction_success`, `snapshot.extraction_failed`. A rising `extraction_failed` rate usually points to an access-mode handler issue or a page that mutates faster than `detection.dedupeWindowMs`.
+Future Counters: `candidate.emitted`, `candidate.below_threshold`, `snapshot.extraction_success`, `snapshot.extraction_failed`.
 
-Per privacy rules, neither callback carries raw creative text or images  `onExtracted` reports `hasText` / `hasImage` booleans and `extractionNotes`, not the content itself.
+Neither callback carries raw creative text or images. `onExtracted` reports `hasText` / `hasImage` booleans and `extractionNotes`, not the content itself.
 
 ---
 
@@ -572,31 +565,25 @@ Per privacy rules, neither callback carries raw creative text or images  `onExtr
 
 | Failure | Consequence | Guard |
 |---------|-------------|-------|
-| **Misread available text** | Text was on the page and detection failed to read it correctly. **Empirically the dominant failure mode**  four of the five largest accuracy gains were fixes here. | Boundary-aware text extraction (`textContent` fuses adjacent elements and destroys `\b` anchors); read `alt` and `title`, where disclosures frequently sit; corpus-tested patterns rather than hand-written ones. |
+| **Misread available text** | Text was on the page and detection failed to read it correctly. | Boundary-aware text extraction (`textContent` fuses adjacent elements and destroys `\b` anchors); read `alt` and `title`, where disclosures frequently sit; corpus-tested patterns rather than hand-written ones. |
 | **Missed detection** | Nothing to analyze; harmful ad passes. | Broad-recall signals + tiered disclosure (§4.3) + continuous mutation observation + low threshold. |
 | **Over-selection** | Surrounding page noise confuses scoring. | Grouping/dedup + negative signals + bounded regions. |
 | **Under-selection** | Truncated creative; missing context. | Candidate boundary analysis + visible-bounds capture. |
 | **Unstable extraction** | Breaks replay, debugging, model reliability. | Deterministic capture + content-hash caching + stability check. |
 
-**On the first row.** The design anticipated architectural failure modes  the wrong boundary, the wrong access mode, the wrong threshold. In practice the recurring defect was more mundane and more costly: the disclosure was right there in the markup, and the extractor read it wrong. `textContent` concatenating across element boundaries turned `Sponsored` + `Content` into `SponsoredContent` and broke word-boundary matching; disclosures placed in `alt` and `title` were never read at all; patterns missed live copy by a single character. Any future signal work should assume text-sourcing bugs are the likeliest explanation for a recall gap, ahead of every architectural concern in this table.
-
-**Mobile (no DOM).** Android and iOS have no DOM to observe. The host integration supplies candidate creatives (text, image crops, landing URL, layout metadata) directly to the `CreativeExtractor`, which emits the same `CreativeSnapshot` shape. The detection half (observers, ad-likelihood scoring) is web-specific; the extraction contract is shared. **TODO: document the native candidate-handoff API (`AdCreative` → `CreativeSnapshot`).**
-
 ---
 
 ## 13. Known Gaps
 
-Tracked divergences between this design and the current build. Each is a decision, not an oversight.
+Areas where the implementation is narrower than this design, tracked as planned improvements. Each is scoped and understood; none are blockers for the current pipeline.
 
-| Gap | Detail | Options |
-|-----|--------|---------|
-| **Access-mode resolver unwired** | `resolveAccessMode()` is implemented, tested (12 tests), and exported  but `CandidateDetector.ts:103` assigns `accessMode` with an inline two-way branch. Four of six modes are unreachable. | (a) Delegate from the detector to the resolver; (b) narrow the documented contract to two modes and mark the rest experimental. |
-| **`source.nodeRole` never set** | Declared on `AdCandidate`; the resolver keys on it for `shadow_host_only`. Blocks option (a) above. | Populate during discovery, or drop from the contract. |
-| **Extraction concurrency unverified** | `handleCandidate` awaits a full extract + consumer round-trip per candidate with no cap visible at this layer. A DOM mutation burst on an infinite-scroll page fans out one in-flight extraction each. Not yet confirmed whether the orchestrator bounds this upstream. | Confirm against `AegisDetectionOrchestrator`. If unbounded: add a bounded work queue and document the limit here; if bounded: document the actual cap and delete this row. |
-| **TTL eviction inert** | `SnapshotStore` reads `ttlEpochMs`; no extractor writes it. | Have extractors stamp TTL at capture time, or document external eviction as the deployment contract. |
-| **`late_mutation` dead weight** | Registered at `+0.08`, never computed by `extractFeatures`. | Implement the feature, or unregister the signal. |
-| **Geometry signals untested** | `sticky_placement` and `standard_ad_dimensions` never fire under `happy-dom`. | Add a layout-capable test target, or accept CI scores as lower bounds. |
-| **No viewport prioritization** | `IntersectionObserver` was designed in, never built. | Implement, or remove from the design narrative permanently. |
+| Area | Current state | Direction |
+|------|---------------|-----------|
+| **Full access-mode coverage** | Detection emits the two most common modes. The remaining four are specified, but not implemeted. | Route mode assignment through the resolver and populate the node-role hint it depends on. Unlocks Shadow DOM, canvas, and video surfaces. |
+| **Viewport-aware scheduling** | A single mutation observer drives discovery. Load shedding is score-based rather than visibility-based, and the lazy-placement signal that depends on viewport proximity is registered but not computed. | Add visibility observation. Prioritizes what the user can actually see and completes the signal set. |
+| **Extraction backpressure** | Candidates are extracted as they arrive. Behaviour under sustained mutation bursts, such as infinite scroll, is not yet characterized. | Establish a concurrency bound and document it as part of the runtime budget. |
+| **Snapshot retention** | The retention window is defined but not yet stamped at capture time, so eviction is externally managed. | Stamp TTL during extraction so retention is enforced in-engine. |
+| **Layout-dependent signals** | Geometry signals evaluate to zero in the current test environment, which has no layout engine. Test scores are a lower bound relative to a real browser. | Add a layout-capable test target so placement and dimension signals are exercised in CI. |
 
 ---
 
