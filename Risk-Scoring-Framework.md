@@ -563,18 +563,6 @@ Accuracy is a *module* concern; reliability, latency, and explainability are *en
 
 ## 15. Open Gaps
 
-**The latency budget doesn't close.** Stage ceilings in §5.2 sum to 315 ms before stage 6 runs at all, against a 300 ms end-to-end target. The ladder only fits if gating almost always terminates early, but the gating column is qualitative ("Stage 1 ambiguous") and no stage has a defined exit condition. Until gating is specified numerically, the budget is an aspiration and the worst case is unbounded.
-
-**Fusion punishes coverage.** Adding a second, weaker module to a category lowers its fused score, because the mean pulls down a strong detection. So improving recall on new creative types degrades precision on types the first module already caught. The critical floor rescues only heuristics above 0.95. Multi-module categories are a stated goal and the fusion function works against them.
-
-**Cross-module calibration is unenforced.** Averaging raw probabilities is meaningful only if every contributing module is calibrated to the same scale. Each module is required to hit ECE ≤ 0.05 individually, but nothing checks agreement between modules, and the engine cannot inspect a module to verify it. One miscalibrated module silently distorts every score in its category, and the assessment still reports high confidence.
-
-**Memory is budgeted per module, spent per device.** Each module declares up to 80 MB and modules run concurrently in Workers. Registration checks a module against platform maximums individually, never the enabled set collectively. Three image modules on a tier-3 device is 240 MB, which the tier cannot supply.
-
-**Early exit breaks snapshot caching.** An early-exit scan produces a different score and a shorter `stagesExecuted` than a full pass over the same creative. Assessments are cached by snapshot content hash, so a cache entry written under load is served later as though it were a complete evaluation. Either the cache key includes the stage set, or early-exit results aren't cacheable.
-
-## 15. Open Gaps
-
 Six problems the design does not yet solve.
 
 | Gap | Problem |
