@@ -79,7 +79,7 @@ interface SignalBundle {
     headline?: string; bodyText?: string; ctaText?: string;
     disclaimer?: string; sponsorLabel?: string; all: string;
   };
-  ocrText?: { lines: string[]; confidence: number };   // only when the OCR gate fires
+  ocrText?: { lines: string[]; confidence: number };
   images: ImageHandle[];
   layout: { widthPx: number; heightPx: number; hasOverlay: boolean; zIndex: number };
   behavioral: { redirectChain?: string[]; unusualMutations?: boolean };
@@ -90,7 +90,7 @@ interface ImageHandle {
   region: "primary" | "thumbnail" | "background";
   naturalWidth: number;
   naturalHeight: number;
-  tensor(shape: [1, 3, number, number]): Promise<Float32Array>;   // lazy
+  tensor(shape: [1, 3, number, number]): Promise<Float32Array>;
 }
 ```
 
@@ -102,9 +102,9 @@ Modules don't resize or normalize. They request a shape and get it prepared.
 
 ```ts
 interface ModuleManifest {
-  moduleId: string;                       // globally unique
+  moduleId: string;                       
   category: HarmCategory;
-  version: string;                        // semver
+  version: string;                        
   moduleType: "ml" | "heuristic" | "hybrid";
   supportedModalities: Modality[];        // "text" | "image" | "ocr" | "layout"
   modelRefs?: ModelRef[];                 // URLs + integrity hashes (ML)
@@ -112,16 +112,16 @@ interface ModuleManifest {
   inputRequirements: InputSpec;
   runtimeRequirements: RuntimeSpec;       // wasmRequired? webGpuPreferred?
   fusionWeights: FusionWeights;
-  recommendedThresholds: Record<TargetProfile, number>;   // advisory only
+  recommendedThresholds: Record<TargetProfile, number>;   
   recommendedActions: Record<RiskLevel, EnforcementAction>;
   explanationTemplate: string;
   performanceBudget: { maxLatencyMs: number; maxMemoryMb: number };
-  integrityHashes: { bundle: string };    // SHA-256
-  lastUpdated: string;                    // ISO 8601
+  integrityHashes: { bundle: string };    
+  lastUpdated: string;                   
 }
 ```
 
-`recommendedThresholds` is a single advisory float per profile: the module author's opinion about where their score turns actionable. Banding uses a four-point ladder supplied per category and profile by configuration ([§6.2](#62-thresholding)). A module advises; it doesn't get to set its own bands.
+`recommendedThresholds` is a single advisory float per profile: the module author's opinion about where their score turns actionable.
 
 ### 3.3 `ModuleResult`
 
@@ -197,15 +197,15 @@ The registry validates schema and types, checks semver, requires at least one mo
 
 ### 4.3 Loading and caching
 
-Artifacts aren't loaded at registration. They're fetched on first use or prefetched at idle, and cached by URL + integrity hash. A hash mismatch invalidates the entry and forces a fresh download.
+Artifacts wont be loaded at registration. They're fetched on first use or prefetched at idle, and cached by URL + integrity hash. A hash mismatch invalidates the entry and forces a fresh download.
 
 ### 4.4 Profile gating
 
-Each `TargetProfile` (`general`, `child_safe`, `student`, `enterprise`, `custom`) carries a module enable map. A disabled module is skipped entirely: not loaded, no Worker, nothing charged against the budget. Profile changes take effect on the next scan.
+Each `TargetProfile` (`child_safe`, `student`, `enterprise`, `general`, `custom`) carries a module enable map. A disabled module is skipped entirely: not loaded, no Worker, nothing charged against the budget. Profile changes take effect on the next scan.
 
 ### 4.5 Signing and verification
 
-Bundles are signed. Nothing executes before the signature checks out and every artifact matches its SHA-256 hash. A failure quarantines the module and the engine carries on with the rest. Unverified code never runs, under any configuration.
+Bundles are signed. Nothing executes before the signature checks out and every artifact matches its hash. A failure quarantines the module and the engine carries on with the rest. Unverified code never runs, under any configuration.
 
 ### 4.6 Capability checks
 
@@ -248,7 +248,7 @@ Values below are plausible starting points, not tuned.
 }
 ```
 
-Canonical actions are the six on [Home](#): `allow`, `label`, `blur`, `block`, `escalate`, `report`. The registry rewrites legacy whitepaper terms on load: `mask → blur`, `warn → label`, `defer → escalate`, `alert → report`.
+Six Canonical actions are supported.  `allow`, `label`, `blur`, `block`, `escalate`, `report`. The registry rewrites legacy  terms on load: `mask → blur`, `warn → label`, `defer → escalate`, `alert → report`.
 
 ### 4.9 Lifecycle states
 
@@ -271,9 +271,9 @@ Canonical actions are the six on [Home](#): `allow`, `label`, `blur`, `block`, `
 
 `execute(signals)` is the only method the engine calls on a module. It returns a `ModuleResult` within `maxLatencyMs`, measured around the whole call including any `tensor()` materialization.
 
-**The sandbox is a hard boundary.** A module never makes a network request, never touches the DOM, never mutates state outside its Worker, and never returns a score outside `[0,1]`. The privacy guarantee in §13 rests entirely on the first of those. A module that violates it is a security bug, not a misconfiguration.
+**The sandbox is a hard boundary.** A module is designed never to make a network request, touch the DOM, mutate state outside its Worker, and return a score outside `[0,1]`. 
 
-The runtime manager bounds every call. On expiry it synthesizes a degraded result and moves the module to `DEGRADED`; the rejection never reaches the scheduler.
+The runtime manager bounds every call. On expiry it synthesizes a degraded result and moves the module to `DEGRADED`.
 
 ---
 
@@ -287,7 +287,7 @@ Module inference runs in dedicated Workers, spawned at warm-up and kept alive ac
 
 Stages run in cost order; expensive stages are gated.
 
-*Budgets are targets to tune against, not measurements. They need validation on representative hardware.*
+*Budgets are targets to tune against, not measurements.*
 
 | Stage | Operation | Budget (proposed) | Gating |
 |-------|-----------|-------------------|--------|
@@ -312,23 +312,23 @@ Stages run in cost order; expensive stages are gated.
 ### 6.1 Fusion
 
 ```
-FUSE(results, weights) → fused score
+FUSE(results, weights) -> fused score
 
-    mean  ← weighted mean of result.score over results,
+    mean  <- weighted mean of result.score over results,
             weight = weights[result.moduleId], default 1.0
-    floor ← highest score among heuristic results exceeding
+    floor <- highest score among heuristic results exceeding
             CRITICAL_FLOOR (proposed: 0.95), else 0
     return  max(mean, floor)
 ```
 
-The floor prevents a high-confidence heuristic hit from being diluted by a softer model. Default strategy is `weighted_late`; `max` is available via `riskScoring.fusion.strategy`.
 
 ### 6.2 Thresholding
 
-Bands are per-category and per-profile, never global. A gambling score of `0.50` lands at `high` under `child_safe` and `medium` under `general`.
+Bands are per-category and per-profile not global. A gambling score of `0.50` lands at `high` under `child_safe` and `medium` under `general`.
 
 ```
-BAND(score, category, profile) → level, appliedThreshold
+FUNCTION BAND(score, category, profile)
+    RETURNS (level, appliedThreshold)
 
     t ← threshold table for (category, profile) = { low, medium, high, critical }
 
@@ -433,20 +433,39 @@ Scoring can be retuned without changing enforcement, and enforcement changed wit
 
 ## 9. Worked Example
 
-A sponsored native card reading *"Earn 10,000 coins now, tap to claim your reward"*, under `general`, with no fusion weights configured.
+The same creative under two profiles, to isolate what the profile changes. A sponsored native card reading *"Earn 10,000 coins now, tap to claim your reward"*, with no fusion weights configured.
+
+### 9.1 Under `child_safe`
 
 | Step | Operation | Result |
 |------|-----------|--------|
 | 1 | Signal extraction | Text fields, `sponsored` label, one `ImageHandle`. No tensor materialized. |
-| 2 | Stage 1: `scam_rules_v1` | `0.78`, confidence `medium`. Ambiguous; continue. |
-| 3 | Stage 2: `scam_text_onnx_v2` | `0.84`, confidence `high`. |
-| 4 | FUSE (scam) | `(0.78 + 0.84) / 2 = 0.81`. No floor applies. |
-| 5 | BAND (scam) | `general` bands `{ 0.30, 0.45, 0.55, 0.85 }` → `high`, threshold `0.55`. |
-| 6 | Second category | `claims_rules_v1` → `0.71` → `medium`, threshold `0.45`. |
-| 7 | OVERALL | `0.7 · 0.81 + 0.3 · 0.76 = 0.795` → `high`. |
-| 8 | Recommended action | `blur`, above `threshold.blur` and below `threshold.block`. |
-| 9 | Policy | No override applies; ceiling permits → binding action `blur`. |
+| 2 | Profile gating | `child_safe` enables scam and gambling modules. `earlyExit` is forced off. |
+| 3 | Stage 1: `scam_rules_v1` | `0.78`, confidence `medium`. Already above the `child_safe` critical band, but early exit is disabled, so the ladder continues. |
+| 4 | Stage 2: `scam_text_onnx_v2` | `0.84`, confidence `high`. |
+| 5 | Stage 3: image classifier | First tensor materialization. No additional category triggered. |
+| 6 | FUSE (scam) | `(0.78 + 0.84) / 2 = 0.81`. No floor applies. |
+| 7 | BAND (scam) | `child_safe` bands `{ 0.15, 0.25, 0.35, 0.55 }` → `critical`, threshold `0.55`. |
+| 8 | Second category | `gambling_rules_v1` → `0.71` against bands `{ 0.10, 0.15, 0.20, 0.45 }` → `critical`, threshold `0.45`. |
+| 9 | OVERALL | `0.7 · 0.81 + 0.3 · 0.76 = 0.795`. |
+| 10 | Recommended action | Most severe category is `critical`; the manifest maps `critical` → `block`. |
+| 11 | Policy | No override is permitted at `critical` under `child_safe` → binding action `block`. |
 
+### 9.2 The same creative under `general`
+
+Identical module scores. Only the bands differ.
+
+| | `child_safe` | `general` |
+|---|---|---|
+| Early exit | forced off, full ladder runs | permitted |
+| scam `0.81` bands to | `critical` (≥ `0.55`) | `high` (≥ `0.55`, below `0.85`) |
+| gambling `0.71` bands to | `critical` (≥ `0.45`) | `medium` (≥ `0.50`) |
+| Recommended action | `block` | `blur` |
+| Show-once override | rejected | permitted |
+
+Two profile behaviours do the work here. Forcing early exit off means a creative that already clears the critical band at stage 1 still runs the full ladder, so the assessment records every category rather than the first severe one. And the same fused score reaching `critical` rather than `high` is what moves the action from `blur` to `block`, without any change to detection.
+
+> **Note.** `overallScore` is `0.795` under both profiles, which sits below `riskScoring.threshold.block` (`0.80`). The global ladder would recommend `blur` while the per-category mapping recommends `block`. The per-category path governs; see the global-ladder question in [§15](#15-open-design-questions).
 ---
 
 ## 10. Engine Procedure
@@ -459,7 +478,7 @@ SCORE(snapshot, profile) → RiskAssessment
 
   2. Select modules enabled for profile.
 
-  3. Run scheduler in cost order (§5.2).
+  3. Run scheduler in cost order.
      Each module timeout-bounded.
      Module exceptions never reach the caller.
 
@@ -477,7 +496,7 @@ SCORE(snapshot, profile) → RiskAssessment
 
 ## 11. Configuration
 
-Plain object under the `riskScoring` namespace, alongside `detection` and `creativeExtraction`. No `aegis.` prefix.
+Plain object under the `riskScoring` namespace, alongside `detection` and `creativeExtraction`.
 
 | Property | Type | Proposed | Description |
 |----------|------|----------|-------------|
@@ -490,8 +509,6 @@ Plain object under the `riskScoring` namespace, alongside `detection` and `creat
 | `riskScoring.progressiveInference.enabled` | `boolean` | `true` | Cost-ordered staging with gating. |
 | `riskScoring.earlyExit.enabled` | `boolean` | `true` | Early exit on critical hit; forced off by `child_safe`. |
 | `riskScoring.confidence.minForAutoAction` | `enum(low…high)` | `medium` | Below this, non-`allow` downgrades toward `escalate`. |
-
-`threshold.*` produces the advisory `recommendedAction` only. Per-category, per-profile band tables drive `CategoryResult.level`. The binding action is always the Policy Engine's.
 
 ---
 
@@ -544,16 +561,30 @@ Accuracy is a *module* concern; reliability, latency, and explainability are *en
 
 ---
 
-## 15. Open Design Questions
+## 15. Open Gaps
 
-| Question | Context | Decision needed |
-|----------|---------|-----------------|
-| **Module thresholds: advise or own?** | A module could publish a single trigger point, or own its full band structure. | Currently specified as advisory, with bands config-owned. Confirm before the manifest schema is published. |
-| **Should ML outrank heuristics by default?** | `FUSE` defaults unset weights to `1.0`, so a brittle rule set weighs the same as a calibrated model. | Either accept the plain mean as the default, or set a type-based default in the engine rather than in every integrator's config. |
-| **Is a global threshold ladder coherent?** | `riskScoring.threshold.*` and per-category bands both map score to severity. | Keep the global ladder as advisory-only, or drop it and let profiles supply everything. |
-| **Listener and namespace names** | The extraction layer uses `CreativeEventListener` with `onDetected` / `onExtracted`, and a root config of `{ detection, creativeExtraction }`. `RiskEventListener.onScored` and `riskScoring` follow that pattern by inference. | Fix the names once, across both pages. |
-| **Canonical `HarmCategory` enum** | §3.2 uses `adult_content`; [Home](#) uses `adult`. `deceptive_claim` appears here but not in Home's roadmap. | Publish one enum; make Home, this page, and the registry agree. |
-| **Latency budgets** | P90 < 300 ms, the ~5 ms main-thread budget, and every §5.2 figure are proposals. | Benchmark on tier-1/2/3 hardware, then replace proposals with measurements. |
+**The latency budget doesn't close.** Stage ceilings in §5.2 sum to 315 ms before stage 6 runs at all, against a 300 ms end-to-end target. The ladder only fits if gating almost always terminates early, but the gating column is qualitative ("Stage 1 ambiguous") and no stage has a defined exit condition. Until gating is specified numerically, the budget is an aspiration and the worst case is unbounded.
+
+**Fusion punishes coverage.** Adding a second, weaker module to a category lowers its fused score, because the mean pulls down a strong detection. So improving recall on new creative types degrades precision on types the first module already caught. The critical floor rescues only heuristics above 0.95. Multi-module categories are a stated goal and the fusion function works against them.
+
+**Cross-module calibration is unenforced.** Averaging raw probabilities is meaningful only if every contributing module is calibrated to the same scale. Each module is required to hit ECE ≤ 0.05 individually, but nothing checks agreement between modules, and the engine cannot inspect a module to verify it. One miscalibrated module silently distorts every score in its category, and the assessment still reports high confidence.
+
+**Memory is budgeted per module, spent per device.** Each module declares up to 80 MB and modules run concurrently in Workers. Registration checks a module against platform maximums individually, never the enabled set collectively. Three image modules on a tier-3 device is 240 MB, which the tier cannot supply.
+
+**Early exit breaks snapshot caching.** An early-exit scan produces a different score and a shorter `stagesExecuted` than a full pass over the same creative. Assessments are cached by snapshot content hash, so a cache entry written under load is served later as though it were a complete evaluation. Either the cache key includes the stage set, or early-exit results aren't cacheable.
+
+## 15. Open Gaps
+
+Six problems the design does not yet solve.
+
+| Gap | Problem |
+|-----|---------|
+| **Latency budget doesn't close** | As Example, Stage ceilings in §5.2 sum to 315 ms before stage 6 runs, against a 300 ms target. The ladder only fits if gating terminates early, and no stage has a defined exit condition. |
+| **Fusion punishes coverage** | Adding a second, weaker module to a category lowers its fused score. Improving recall on new creative types degrades precision on types already caught. |
+| **Cross-module calibration unenforced** | Averaging probabilities assumes a shared scale. Each module is checked individually; nothing checks agreement, and the engine cannot inspect a module to verify it. |
+| **Memory budgeted per module, spent per device** | Registration checks one module at a time, never the enabled set. Three image modules at 80 MB exceeds what a tier-3 device can supply. |
+| **Early exit breaks snapshot caching** | An early-exit scan yields a different score than a full pass, but both cache under the same content hash. |
+| **Confidence aggregation undefined** | `CategoryResult.confidence` is "aggregated from contributors" with no rule, and it drives the escalation gate. |
 
 ---
 
