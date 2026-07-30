@@ -285,7 +285,7 @@ switch (decision.action) {
 }
 ```
 
-> The six names above are AEGIS's canonical set. Module manifests may use `mask`, `warn`, `defer`, or `alert`; the registry rewrites them to `blur`, `label`, `escalate`, and `report` on load. **TODO: confirm the normalization table.**
+> The six names above are AEGIS's canonical set. Module manifests may use `mask`, `warn`, `defer`, or `alert`; the registry rewrites them to `blur`, `label`, `escalate`, and `report` on load.
 
 ---
 
