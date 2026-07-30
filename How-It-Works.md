@@ -21,6 +21,7 @@ Scoring never enforces, and enforcement never scores. This boundary makes each l
 7. [Enforcement Actions](#7-enforcement-actions)
 8. [Fallback Behavior](#8-fallback-behavior)
 9. [Metrics and Event Emission](#9-metrics-and-event-emission)
+10. [Evaluation Goals](#10-evaluation-goals)
 
 ---
 
@@ -366,6 +367,17 @@ Events are delivered through typed listener callbacks rather than emitted event-
 By default, diagnostics stay on-device: counters plus per-session performance and error data. Aggregated or remote telemetry and the optional enterprise monitoring dashboard are **opt-in**, gated behind the same `localOnly` and API-key configuration as the optional remote reputation check.
 
 Useful counters to track in any integration: `candidate.emitted`, `candidate.below_threshold`, `snapshot.extraction_success`, `snapshot.extraction_failed`, `module.degraded`, `module.quarantined`, and the decision distribution. A rising override-to-block ratio is the earliest sign of over-blocking.
+
+---
+## 10. Evaluation Goals
+
+Each layer is measured on what it controls, and the targets compound.
+
+| Layer | Primary goals |
+|---|---|
+| Extraction | ≥ 95% detection recall, ≥ 0.90 boundary IoU, ≤ 5 ms main-thread block |
+| Scoring | ≥ 95% precision and ≥ 96% recall on high-risk categories, ECE ≤ 0.05, ≤ 30 MB footprint |
+| Policy | 100% determinism and precedence correctness, ≤ 1 ms decisions |
 
 ---
 
