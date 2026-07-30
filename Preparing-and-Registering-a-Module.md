@@ -1,6 +1,4 @@
 
-> **Module engineering guide.** How to take a trained detection model and register it with the [Risk Scoring Framework](#) as a conforming module. The worked example is a **scam text classifier** built on a MobileBERT-class encoder, but the model is treated as a black box throughout: any model that meets the requirements in §2 can be packaged the same way.
-
 The [Risk Scoring Engine](#) is a **module host**. It contains no detection logic. Every harm-category decision comes from a module that satisfies the contract and is registered at runtime. The engine orchestrates, fuses, thresholds, and explains; **the module detects**.
 
 This page covers what happens *after* you have a model: fitting it to the engine's budgets, mapping its outputs to engine signals, calibrating it for fusion, packaging and signing the bundle, implementing `execute()`, and registering it.
