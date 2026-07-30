@@ -5,8 +5,6 @@
 
 AEGIS CORE is a privacy-first AI safety SDK and policy engine. It helps developers **detect, score, and moderate** harmful, deceptive, or illegal advertising content across websites, Android apps, iOS apps, and browser environments in real time, with explainable decisions, and with as much processing as possible kept on the user's device.
 
-Launch coverage targets scam and phishing, adult and age-inappropriate content, and gambling-style promotions, with counterfeit goods, fake health claims, and AI-generated deceptive creatives following in Phase 2. See the [threat model](#4-threat-model-and-roadmap) for the full roadmap and what is not yet covered.
-
 > AEGIS evaluates Ads and acts only on the ones that are actually harmful, leaving legitimate content untouched.
 
 ---
