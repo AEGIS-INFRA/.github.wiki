@@ -32,6 +32,8 @@ This separation creates a clean boundary: detection identifies the surface, extr
 
 ## 1. Design Goals
 
+### 1.1 Properties
+
 The extraction layer optimizes for six properties:
 
 - **Broad recall.** Find ad surfaces in form of iframes, native cards, overlays, recommendation widgets, video units, canvas surfaces, Shadow DOM components, etc. 
@@ -42,6 +44,19 @@ The extraction layer optimizes for six properties:
 - **Runtime safety.** Do cheap work first; never block rendering, drain battery, or flood the runtime.
 
 The guiding principle: capture enough to understand the creative, but no more than the creative requires.
+
+### 1.2 Evaluation Goals
+
+| Goal | Target | Current |
+|---|---|---|
+| Detection recall | ≥ 95% | 93.96% |
+| Detection precision | ≥ 93% | 92.71% |
+| Creative-type coverage | 100% of catalogued types | 97 / 97 |
+| Boundary accuracy | ≥ 0.90 IoU vs human-marked bounds | not yet measured |
+| Capture determinism | ≥ 99% identical snapshots on repeat | not yet measured |
+| Limitation honesty | 100% of partial captures record a limitation note | not yet measured |
+| Main-thread block | ≤ 5 ms P90 per scan | not yet measured |
+| Time to snapshot | ≤ 50 ms P90 | not yet measured |
 
 ---
 
