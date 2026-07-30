@@ -235,7 +235,16 @@ The long-term vision is for AEGIS to become the trusted safety infrastructure la
 
 ---
 
-## 8. Learn More
+## 8 Targets
+
+- **Catch 90% of harmful ads** reaching the user, measured end to end against an independently labelled test set.
+- **Leave legitimate advertising alone.** Under 0.5% of safe creatives affected by any enforcement action.
+- **Stay invisible.** Under 300 ms added to first render, no user-perceptible jank.
+- **Fit consumer hardware.** Under 30 MB of on-device models.
+- **Never phone home by default.** Zero creative content or browsing history leaving the device under default configuration, verifiable by network inspection.
+- **Explain every action.** 100% of non-`allow` decisions carry a human-readable reason.
+
+## 9. Learn More
 
 - [**Getting Started**](https://github.com/AEGIS-INFRA/.github/wiki/Getting-Started) — install, initialize, and run your first evaluation
 - [**How It Works**](https://github.com/AEGIS-INFRA/.github/wiki/How-It-Works) — pipeline stages, components, and data flow
