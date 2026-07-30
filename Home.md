@@ -20,7 +20,8 @@ Launch coverage targets scam and phishing, adult and age-inappropriate content, 
 5. [Design Principles](#5-design-principles)
 6. [Pipeline and Integration](#6-pipeline-and-integration)
 7. [Motivation](#7-motivation)
-8. [Learn More](#8-learn-more)
+8. [Targets](#8-targets)
+9. [Learn More](#9-learn-more)
 
 ---
 
@@ -235,7 +236,7 @@ The long-term vision is for AEGIS to become the trusted safety infrastructure la
 
 ---
 
-## 8 Targets
+## 8. Targets
 
 - **Catch 90% of harmful ads** reaching the user, measured end to end against an independently labelled test set.
 - **Leave legitimate advertising alone.** Under 0.5% of safe creatives affected by any enforcement action.
