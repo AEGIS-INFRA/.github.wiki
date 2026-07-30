@@ -1,7 +1,6 @@
 
 > **Component deep-dive.** This page expands [How It Works](#) into a full technical reference for the `PolicyEngine`: the downstream layer of AEGIS CORE that consumes a [`RiskAssessment`](#) from the scoring engine and produces the **binding `Decision`** the host enforces.
 >
-> It is also the canonical **Policy & Decisions** reference. The threshold tables, action mappings, and override rules that other pages link to live here.
 
 The `PolicyEngine` sits at the end of the pipeline:
 
@@ -39,15 +38,13 @@ Sections follow the resolution order in §4, so the page reads in the same seque
 14. [Configuration](#14-configuration)
 15. [Metrics and Events](#15-metrics-and-events)
 16. [Failure Modes](#16-failure-modes)
-17. [Open Questions](#17-open-questions)
-
 ---
 
 ## 1. Design Goals
 
-- **Deterministic.** Given the same assessment and effective configuration, the engine always produces the same decision. No hidden state.
+- **Deterministic.** Given the same assessment and effective configuration, the engine always produces the same decision.
 - **Explainable.** Every decision carries a human-readable reason and the fields needed to audit *why*: `appliedThreshold`, `downgradedFrom`, `source`.
-- **Policy-aware, not model-aware.** The engine reasons over scores, categories, levels, and confidence, never over model internals.
+- **Policy-aware, not model-aware.** The engine reasons over scores, categories, levels, and confidence, not over model internals.
 - **Precedence-driven.** Configuration resolves through a fixed layer order, so local choices never silently override organizational policy.
 - **User and operator control.** Allowlists, sensitivity, and bounded overrides put the final say with the people affected, within safety limits.
 - **Profile-aware.** The active [target profile](#) selects threshold sets and default behaviors; `child_safe` resolves uncertainty toward protection.
@@ -55,8 +52,6 @@ Sections follow the resolution order in §4, so the page reads in the same seque
 ---
 
 ## 2. Architecture
-
-A short, ordered pipeline of pure resolvers fed by the `ConfigurationProvider`.
 
 <img width="300" alt="image" src="https://github.com/user-attachments/assets/709e8552-8952-49c0-9306-ecf84405b34b" />
 
@@ -115,11 +110,6 @@ Resolution is a fixed, deterministic order. The first rule that produces a termi
 7. **Override resolution.** Apply bounded user and operator overrides (§8). Overrides cannot lift an enterprise-blocked or `critical` decision.
 8. **Protection-level clamp.** Cap the action at the ceiling; set `downgradedFrom` if it changed (§9).
 9. **Assemble and explain.** Compose the binding `Decision` and its explanation (§11).
-
-> Step 2 gates on `level ≠ none`. A category that appears in the assessment at a score below its own `low` threshold has not triggered, and does not fire a hard block just by being present in the array.
-
-> A `monitor` protection level still runs steps 1 through 8 in full. The clamp at step 8 forces the visible action to `allow` while preserving the computed action in `downgradedFrom`. Scoring and metrics are unaffected; only the visible action changes.
-
 ---
 
 ## 5. Hard Rules: Blocked Categories and Allowlists
@@ -136,7 +126,7 @@ aegis.policy.allow("blog.example.com");     // trusted source → allow
 aegis.policy.blockCategory("gambling");     // always block, any score
 ```
 
-**What the allowlist actually skips.** At this layer the allowlist short-circuits *enforcement*, not classification: a `RiskAssessment` has already been produced by the time the PolicyEngine runs. An allowlist that avoids scoring work entirely would have to be checked before the scoring engine. See §17.
+**What the allowlist actually skips.** At this layer the allowlist short-circuits *enforcement*, not classification: a `RiskAssessment` has already been produced by the time the PolicyEngine runs. An allowlist that avoids scoring work entirely would have to be checked before the scoring engine.
 
 ---
 
@@ -150,8 +140,6 @@ Thresholding runs **twice, deliberately**, and the two passes answer different q
 |------|-------|-------------|--------|
 | First | `RiskScoringEngine` | Scoring-time configuration | `CategoryResult.level`, advisory |
 | Second | `PolicyEngine` | **Effective** config after precedence merge, including runtime sensitivity and enterprise pins | The level the binding decision uses |
-
-The scoring engine bands a score so its output is interpretable on its own. The policy engine re-bands because runtime sensitivity nudges and remote enterprise pins (§10) arrive *after* scoring and can move the boundaries. When they do, `Decision.appliedThreshold` differs from `CategoryResult.appliedThreshold`, and the `Decision` value is the binding one. That divergence is expected, not a defect, and is exactly what `appliedThreshold` exists to make auditable.
 
 ```
 RESOLVE_LEVEL(score, category, profile) → level, appliedThreshold
@@ -181,8 +169,6 @@ Per-category, per-profile thresholds; lower is stricter. Illustrative starting v
 | `phishing` | _all_ | 0.20 | 0.35 | 0.50 | 0.70 |
 | `gambling` | `child_safe` | 0.10 | 0.15 | 0.20 | 0.45 |
 | `gambling` | `general` | 0.35 | 0.50 | 0.65 | 0.85 |
-
-Categories in this table must exist in the [Home](#) roadmap. Malware is not currently scheduled and has no row.
 
 ### 6.3 Risk level to action
 
@@ -216,14 +202,11 @@ CONFIDENCE_GATE(action, confidence, minForAutoAction) → action
 ```
 
 `escalate` routes the creative to a secondary review pass, a stricter re-scan, or a human queue. If no escalation route is configured, the `EnforcementAdapter` treats `escalate` like `blur`, so the user is still protected while review is pending. The scoring engine's optional `uncertainty` estimate feeds the same gate.
-
-**This gate runs in both engines.** The scoring engine applies it to its advisory `recommendedAction`; the policy engine applies it to the binding action using effective config. Applying it twice is idempotent, since the second pass sees an action that is already `escalate` or already passed the bar. If the two engines are configured with different `minForAutoAction` values, the policy engine's value governs the binding outcome.
-
 ---
 
 ## 8. Bounded Overrides
 
-Overrides let people adjust behavior without changing the profile. They resolve at the runtime-override layer, above app config and below remote enterprise policy, and are **bounded**: they cannot weaken safety-critical outcomes.
+Overrides let people adjust behavior without changing the profile. They resolve at the runtime-override layer and are **bounded**: they cannot weaken safety-critical outcomes.
 
 | Override | Effect | Bound |
 |----------|--------|-------|
@@ -237,9 +220,6 @@ aegis.policy.override({ snapshotId: decision.snapshotId, action: "allow", scope:
 // Nudge stricter globally.
 aegis.policy.setSensitivity(-0.1);
 ```
-
-The applied override is recorded on the decision as `overrideApplied` for auditability, and surfaces in metrics as a precision signal: a high override-to-block ratio suggests over-blocking.
-
 ---
 
 ## 9. Protection-Level Ceiling
@@ -271,9 +251,6 @@ CLAMP(action, level) → action, downgradedFrom, alsoReport
 
     downgradedFrom is set whenever the visible action changed, else null
 ```
-
-Two details worth stating because the earlier revision left them ambiguous. `strict` sets `alsoReport` on the `Decision` rather than replacing the action, so a strict deployment reports *and* blocks. And `escalate` under `monitor` is preserved rather than flattened to `allow`, which means a pilot still generates review traffic; see §17 if that is not what you want.
-
 ---
 
 ## 10. Configuration Precedence and Remote Policy
@@ -286,20 +263,18 @@ Every value the engine uses (a threshold, a default action, an allowlist entry) 
 built-in  <  environment  <  app-level  <  target profile  <  runtime overrides  <  remote enterprise policy
 ```
 
-Worked resolution of the `adult_content` "high" threshold under `child_safe`:
+Worked resolution of the `scam` "high" threshold under `child_safe`:
 
 | Layer | Sets | Running value |
 |-------|------|--------------:|
-| built-in | `0.15` | `0.15` |
-| environment | not set | `0.15` |
-| app-level | `0.20` | `0.20` |
-| target profile (`child_safe`) | `0.15` | `0.15` |
-| runtime overrides | sensitivity `-0.05` | `0.10` |
-| remote enterprise policy | pins `0.10` | **`0.10`** |
+| built-in | `0.35` | `0.35` |
+| environment | not set | `0.35` |
+| app-level | `0.45` | `0.45` |
+| target profile (`child_safe`) | `0.35` | `0.35` |
+| runtime overrides | sensitivity `-0.05` | `0.30` |
+| remote enterprise policy | pins `0.25` | **`0.25`** |
 
 App config raised the threshold and the profile pulled it back down. That is the layer order working as intended: a local relaxation cannot outrank the profile above it.
-
-Profiles set many values at once. An explicit property at the same layer wins within that layer, but a higher layer still overrides both.
 
 ### 10.2 Remote enterprise policy
 
@@ -327,7 +302,6 @@ The explanation is safe to surface in `label` and `blur` interstitials. It never
 
 ## 12. Worked Examples
 
-All under the §6.2 matrix.
 
 **A. Scam card, `general` profile, `block` level.** Score `0.82` against a scam/general critical threshold of `0.80`, so the level is `critical`, not `high`. No blocked category or allowlist match, so resolution runs the full pipeline. The confidence gate passes on `high` confidence, no override applies, and the `block` ceiling permits the computed action. Binding action **`block`**, `appliedThreshold: 0.80`.
 
@@ -402,8 +376,6 @@ Payload fields that matter downstream:
 }
 ```
 
-Metrics owned here: **actions applied versus downgraded** (via `downgradedFrom`, the heart of `monitor`-mode evaluation), **user overrides** and **false-positive reports** as the precision signal, **escalation volume**, and **report routing success**. A rising override-to-block ratio is the earliest sign of over-blocking. Events carry references and metadata only, never raw creative content.
-
 ---
 
 ## 16. Failure Modes
@@ -417,23 +389,7 @@ Metrics owned here: **actions applied versus downgraded** (via `downgradedFrom`,
 | Allowlisted source, org-blocked category | Blocked category wins, since it is checked first; the allowlist is ignored for that category. |
 | Override attempts to lift a `critical` or enterprise block | Override rejected; the decision stands. |
 
-**Two invariants:** the engine is deterministic, so no decision depends on hidden state; and it never throws to the caller, so a malformed assessment yields a conservative decision under the active fallback policy rather than an exception.
-
-The corollary for operators: tune *enforcement* here (protection level, thresholds, allowlists, overrides) and tune *detection* in the scoring layer. Keeping them separate is what makes a `block` to `monitor` rollback safe and instant.
-
----
-
-## 17. Open Questions
-
-| Question | Context | Decision needed |
-|----------|---------|-----------------|
-| **Where does the allowlist really sit?** | [Home](#) §6.1 says an allowlisted domain "skips classification entirely," which requires a check before the scoring engine. This page's allowlist runs after a `RiskAssessment` already exists, so it can only skip enforcement. | Either add a pre-scoring allowlist short-circuit and document both, or correct Home. The compute saving is the whole point of the earlier check. |
-| **Double thresholding** | §6.1 documents two passes as deliberate, with the policy pass binding. It is coherent, but it is also duplicated logic in two components, and the second pass silently overrides a level the scoring engine already published. | Confirm the split. The alternative is for scoring to publish raw scores only and let policy own banding entirely. |
-| **Confidence gate ownership** | Applied in Risk Scoring §7 and again here (§7). Idempotent, but the two can be configured with different `minForAutoAction`. | Pick one owner, or document that policy's value always governs. |
-| **`escalate` under `monitor`** | Preserved rather than flattened, so an observe-only pilot still sends traffic to the review queue. | Decide whether `monitor` means "no visible action" or "no action at all." |
-| **Canonical `HarmCategory` value** | This page uses `adult_content`. Home uses `adult`. Risk Scoring §15 and the Module Guide §16 both track this. | Publish one enum; the rename must land on all four pages at once. |
-| **`aegis.policy.*` API surface** | `allow()`, `blockCategory()`, `override()`, `setSensitivity()` are assumed here. The documented SDK surface is `new Aegis({ apiKey })` and `aegis.start()`. Same gap as `aegis.modules.*` in the Module Guide. | Confirm whether policy mutation is a client method, a config-only concern, or a remote-policy operation. |
-| **Escalation endpoint config** | §7 refers to a configured escalation route, but no key for it exists in §14. | Add `policy.escalate.endpoint` or equivalent, or state that routing is host-supplied. |
+**The invariants:** the engine is deterministic, so no decision depends on hidden state; and it never throws to the caller, so a malformed assessment yields a conservative decision under the active fallback policy rather than an exception.
 
 ---
 
