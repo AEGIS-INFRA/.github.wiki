@@ -1,4 +1,3 @@
-# Risk Scoring Framework
 
 > **Component deep-dive.** Design specification for the `RiskScoringEngine`: the middle layer of AEGIS CORE that consumes a [`CreativeSnapshot`](#) from the extractor, runs harm-category modules over it, fuses their outputs, and emits a **risk assessment** to the [Policy Engine](#).
 
