@@ -7,6 +7,7 @@ AEGIS CORE is organized as a **three-layer pipeline** with a deliberate separati
 3. **Policy & Enforcement.** Map the score to an action under the active profile, then apply it.
 
 Scoring never enforces, and enforcement never scores. This boundary makes each layer independently testable and lets you swap detection models or tighten policy without touching the rest of the system.
+
 ---
 
 ## Table of Contents
