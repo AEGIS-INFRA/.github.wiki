@@ -42,12 +42,33 @@ Sections follow the resolution order in §4, so the page reads in the same seque
 
 ## 1. Design Goals
 
+### 1.1. Properties 
+
 - **Deterministic.** Given the same assessment and effective configuration, the engine always produces the same decision.
 - **Explainable.** Every decision carries a human-readable reason and the fields needed to audit *why*: `appliedThreshold`, `downgradedFrom`, `source`.
 - **Policy-aware, not model-aware.** The engine reasons over scores, categories, levels, and confidence, not over model internals.
 - **Precedence-driven.** Configuration resolves through a fixed layer order, so local choices never silently override organizational policy.
 - **User and operator control.** Allowlists, sensitivity, and bounded overrides put the final say with the people affected, within safety limits.
 - **Profile-aware.** The active [target profile](#) selects threshold sets and default behaviors; `child_safe` resolves uncertainty toward protection.
+
+### 1.2 Evaluation Goals
+
+Policy is deterministic logic, so its goals are invariants rather than statistics.
+
+| Invariant | Target |
+|---|---|
+| Determinism | 100%. Same assessment, context, and config always yield the same decision. |
+| Precedence correctness | 100%. an allowlist can never re-enable a blocked category; an override can never lift `critical`. |
+| Explanation coverage | 100% of decisions carry a reason. |
+| Decision latency | ≤ 1 ms P99. Pure logic, no I/O. |
+
+Beyond the invariants, three signals are measured in production:
+
+| Signal | Healthy range | Reads as |
+|---|---|---|
+| Override-to-block ratio | < 10% | Rising means over-blocking. Earliest precision warning available. |
+| Escalation volume | 2–8% of decisions | Too high means the confidence gate is too tight; near zero means it never fires. |
+| Monitor agreement | ≥ 95% vs enforced cohort | Validates that a pilot predicts production behaviour. |
 
 ---
 
