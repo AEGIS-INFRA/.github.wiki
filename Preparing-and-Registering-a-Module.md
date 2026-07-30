@@ -1,3 +1,4 @@
+> **Module engineering guide.** How to take a trained detection model and register it with the [Risk Scoring Framework](#) as a conforming module. The worked example is a **scam text classifier** built on a MobileBERT-class encoder, any model that meets the framework requirements can be packaged the same way.
 
 The [Risk Scoring Engine](#) is a **module host**. It contains no detection logic. Every harm-category decision comes from a module that satisfies the contract and is registered at runtime. The engine orchestrates, fuses, thresholds, and explains; **the module detects**.
 
@@ -5,7 +6,7 @@ This page covers what happens *after* you have a model: fitting it to the engine
 
 > **Out of scope.** Dataset construction, label taxonomy design, and training are model-engineering concerns and are not covered here. This page assumes a trained classifier that emits a probability distribution over your classes.
 
-We package `scam_text_onnx_v2`, the module Risk Scoring §4.8 references. Its heuristic companion `scam_rules_v1` registers separately against the same category and the engine fuses their scores. Neither knows the other exists.
+We package `scam_text_onnx_v2`, Its heuristic companion `scam_rules_v1` registers separately against the same category and the engine fuses their scores. 
 
 ---
 
@@ -27,7 +28,7 @@ We package `scam_text_onnx_v2`, the module Risk Scoring §4.8 references. Its he
 
 ## 1. What the Engine Expects
 
-The engine interacts with every module through **three artifacts only**. Nothing else is visible:
+The engine interacts with every module through **three artifacts**. Nothing else is visible:
 
 1. **The `ModuleManifest`**: the contract (capabilities, budgets, thresholds, hashes).
 2. **The bundle**: the signed package of model or rule artifacts.
@@ -35,14 +36,14 @@ The engine interacts with every module through **three artifacts only**. Nothing
 
 ### 1.1 The manifest is the contract
 
-Every field has a concrete consequence at registration or runtime:
+Every field has a consequence at registration or runtime:
 
 | Field | Consequence if wrong or missing |
 |-------|---------------------------------|
 | `moduleId` | Registration rejected; must be globally unique. |
 | `category` | Routed to the wrong fusion bucket, or rejected. |
 | `version` (semver) | Rollback and hot-swap logic breaks. |
-| `moduleType` | Wrong execution adapter selected (the heuristic adapter has no inference session). |
+| `moduleType` | Wrong execution adapter selected |
 | `supportedModalities` | The `SignalBundle` is pre-filtered to these; undeclared signals are never passed. |
 | `modelRefs[].hash` | Mismatch quarantines the module, which then never executes. |
 | `performanceBudget.maxLatencyMs` | Exceeded, and the module goes `DEGRADED`. |
@@ -53,7 +54,7 @@ Every field has a concrete consequence at registration or runtime:
 
 ### 1.2 `execute()` is the only interface
 
-The engine calls `execute(signals)` **exactly once per scoring event per active module** and calls no other method. It receives a `SignalBundle` pre-filtered to declared modalities and returns a `ModuleResult` within `maxLatencyMs`.
+The engine calls `execute(signals)` **exactly once per scoring event per active module** and calls no other method. It receives a `SignalBundle` pre-filtered to declared modalities and returns a `ModuleResult` within the time limit, `maxLatencyMs`.
 
 The sandbox is a hard boundary. A module never makes a network request, never touches the DOM, never mutates state outside its Worker, and never returns a score outside `[0,1]`.
 
@@ -67,14 +68,14 @@ interface ModuleExecutable {
 
 | Field | How the engine uses it |
 |-------|------------------------|
-| `score` | Direct input to weighted late fusion (× `fusionWeights[moduleId]`). |
+| `score` | Direct input to weighted late fusion. |
 | `confidence` | Informs overall `confidence`; low confidence reduces it. |
 | `signals` | Surfaced verbatim in `categories[].signals`; drives the explanation template. |
-| `uncertainty` | Above roughly 0.3, the engine may route the creative to review (`escalate`). |
+| `uncertainty` | Above roughly 0.3, the engine may route the creative to review. |
 | `latencyMs` | Logged, compared to budget, used to detect `DEGRADED`. |
 | `errors` | Logged to diagnostics; does not stop scoring but reduces confidence. |
 
-**Accuracy is optimized within the budgets, not the other way around.** A module that is more accurate but exceeds its latency budget is timed out and degraded, which helps no one.
+**Accuracy is optimized within the budgets, not the other way around.** A module that is more accurate but exceeds its latency budget is timed out and degraded.
 
 ---
 
@@ -86,10 +87,10 @@ Four requirements. A model that meets them can be packaged as a module regardles
 |---|---|---|
 | **Output shape** | Probability distribution over classes, summing to 1 | The engine fuses raw probabilities. Use softmax, never sigmoid. |
 | **Bundle size** | ≤ 8 MB, all artifacts included | Registration limit. Covers the model, tokenizer, vocabulary, and every JSON file. |
-| **P90 latency** | ≤ 30 ms for a text module (Stage 2), ≤ 80 ms for an image module (Stage 3) | Fits the engine's progressive ladder. Measured including any tokenization or tensor work inside `execute()`. |
+| **P90 latency** | ≤ 30 ms for a text module, ≤ 80 ms for an image module| Fits the engine's progressive ladder. Measured including any tokenization or tensor work inside `execute()`. |
 | **Peak memory** | Declare what you measure | Registration checks each module against platform maximums. Declaring the ceiling when you use a fraction of it blocks other modules on low-memory tiers. |
 
-**The example.** A quantized MobileBERT-class encoder with a reduced vocabulary lands near 6 MB and comfortably inside the Stage 2 latency budget, which is why it works as a reference. Nothing on this page depends on that choice.
+**The example.** A quantized MobileBERT-class encoder with a reduced vocabulary lands near 6 MB and comfortably inside the Stage 2 latency budget, which is why it works as a reference.
 
 **Other models can be brought inside the budgets.** Standard reduction techniques apply: INT8 quantization, vocabulary pruning for text models (the embedding table usually dominates, so this is the largest single lever), knowledge distillation into a smaller student, layer reduction, and shorter input sequences or lower input resolution. What matters to the engine is the four numbers above, not how you reached them.
 
@@ -101,11 +102,10 @@ Four requirements. A model that meets them can be packaged as a module regardles
 
 Two constraints in the runtime are worth knowing before you export, because both fail silently.
 
-**Export with fixed input shapes.** Set `dynamic_axes=None`, opset 16, no custom ops, and no unbounded reshapes. Pad every input to its declared maximum. Dynamic axes either fail at trace time or produce wrong output in the browser with no error.
 
 **Validate in a real browser, not Node.** The WASM and Node builds of the inference runtime share weights but differ in execution. A model that passes in Node can be wrong in the browser. Run a headless-browser inference test before signing.
 
-For a text model there is a third: **the tokenizer is not part of the model graph.** It runs in JavaScript inside `execute()`, which means it ships as a bundle artifact, counts against the size budget, and counts against the latency budget. Any divergence between the tokenizer used in training and the one shipped in the bundle produces confidently wrong scores with no error anywhere. Test round-trip token-ID equality against the training tokenizer on a fixed sample set.
+** For a text model ,the tokenizer is not part of the model graph.** It runs in JavaScript inside `execute()`, which means it ships as a bundle artifact, counts against the size budget, and counts against the latency budget. Any divergence between the tokenizer used in training and the one shipped in the bundle produces wrong scores with no error anywhere. Test round-trip token-ID equality against the training tokenizer on a fixed sample set.
 
 Record measured latency and memory in `benchmark_report.json`. Those numbers become the values you declare in the manifest, with headroom.
 
@@ -162,7 +162,7 @@ The fusion layer averages module scores as **raw probabilities**. An uncalibrate
 
 This matters more in a fused category than a standalone one. `scam_text_onnx_v2` is averaged with `scam_rules_v1`, whose scores come from rule weights and are calibrated by construction. A systematically overconfident ML module drags every fused scam score upward.
 
-Target **ECE ≤ 0.05** on a held-out calibration set drawn from validation, never test. Temperature scaling is the usual first choice and is preferred for out-of-distribution robustness; isotonic regression is the fallback when temperature scaling leaves ECE above roughly 0.07.
+Target  **ECE ≤ 0.05** on a held-out calibration set drawn from validation, never test. Temperature scaling is the usual first choice and is preferred for out-of-distribution robustness; isotonic regression is the fallback when temperature scaling leaves ECE above roughly 0.07.
 
 What the engine cares about is the artifact, not the method:
 
@@ -173,14 +173,11 @@ What the engine cares about is the artifact, not the method:
   "fitted_on": "scam_eval_v1.2_val"
 }
 ```
-
-**Write `method` even at its default.** `execute()` branches on it, and a worker that only divides logits by `temperature` will silently ship an uncalibrated model when the file contains isotonic bins instead.
-
 ---
 
 ## 6. Conformance Gates
 
-A module conforms when all three gates pass. Accuracy alone is not conformance.
+A module conforms when all three gates pass.
 
 **Runtime.** P90 within the declared `maxLatencyMs` with headroom; peak memory at or below the declared `maxMemoryMb`; warm-start under 200 ms; total bundle under 8 MB. Latency measured end to end inside `execute()`, including tokenization or tensor materialization.
 
@@ -303,7 +300,7 @@ const text = serializeFields(signals.text, ocr);
 const { logits } = await session.run({ input_ids: tokenize(text, vocab) });
 ```
 
-**If your module consumes images**, the input side differs in one important way. `signals.images[]` supplies `ImageHandle` objects whose `tensor(shape)` is a **lazy method, not a property**, resolved inside the Worker only when an image stage runs. Passing the method reference to `session.run()` instead of awaiting it is the most common integration bug in image modules.
+**If your module consumes images**, the input side differs in one important way. `signals.images[]` supplies `ImageHandle` objects whose `tensor(shape)` is a **lazy method, not a property**, resolved inside the Worker only when an image stage runs. Passing the method reference to `session.run()` instead of awaiting it may lead to integration issues.
 
 ---
 
