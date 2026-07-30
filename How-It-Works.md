@@ -150,6 +150,8 @@ Extraction runs inside the user's browsing experience, so it is built to be mini
 
 Retention is designed but not yet active: the snapshot TTL field is part of the contract and read by the store, but no extractor writes it, so eviction is currently externally managed.
 
+**Read more:** [**Ad Creative Extraction**](https://github.com/AEGIS-INFRA/.github/wiki/Ad-Creative-Extraction) covers the signal registry and weights, the full access-mode matrix, the `CreativeSnapshot` schema, and worked examples.
+
 ---
 
 ## 5. Risk Scoring Framework
@@ -202,6 +204,8 @@ Because unset weights default to `1.0`, an unconfigured deployment weights a rul
 
 The overall `riskScore` across triggered categories is **max-anchored** so a single severe category dominates.
 
+**Read more:** [**Risk Scoring Framework**](https://github.com/AEGIS-INFRA/.github/wiki/Risk-Scoring-Framework) covers the module manifest, lifecycle states, integrity verification, stage budgets, and worked examples. To build a module against it, see [**Preparing and Registering a Module**](https://github.com/AEGIS-INFRA/.github/wiki/Preparing-and-Registering-a-Module).
+
 ---
 
 ## 6. Policy-Aware Engine
@@ -249,6 +253,8 @@ The profile maps each risk level to a recommended action, which the protection l
 | `critical` | `block` | `block` plus `report` |
 
 Resolution order matters. **Blocked categories are checked first**, so an organization-mandated block cannot be bypassed by a local allowlist. The **allowlist** is checked second: a trusted source resolves to `allow` without further evaluation. User-level **overrides**, such as a show-once choice, are bounded and cannot lift a `critical` or enterprise-blocked decision.
+
+**Read more:** [**Policy-Aware Engine**](https://github.com/AEGIS-INFRA/.github/wiki/Policy-Aware-Engine) covers threshold tables, the `Decision` contract, configuration precedence, remote enterprise policy, and worked examples.
 
 ---
 
