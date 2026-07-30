@@ -1,29 +1,29 @@
 
-> **Module engineering guide.** This page shows how to build a detection module from scratch and register it with the [Risk Scoring Framework](#), strictly within the engine's module contract and budgets. The worked example is **adult-content detection**; every step ends with a generalization note so the same process applies to a scam, phishing, gambling, or health-claims module.
+> **Module engineering guide.** How to take a trained detection model and register it with the [Risk Scoring Framework](#) as a conforming module. The worked example is a **scam text classifier** built on a MobileBERT-class encoder, but the model is treated as a black box throughout: any model that meets the requirements in §2 can be packaged the same way.
 
-The [Risk Scoring Engine](#) is a **module host**. It contains no detection logic. Every harm-category decision comes from a module that satisfies the contract and is registered at runtime. The engine orchestrates, fuses, thresholds, and explains; **the module detects**. This guide covers the full lifecycle: dataset → trained model → packaged, signed bundle → registered module.
+The [Risk Scoring Engine](#) is a **module host**. It contains no detection logic. Every harm-category decision comes from a module that satisfies the contract and is registered at runtime. The engine orchestrates, fuses, thresholds, and explains; **the module detects**.
 
-> **Scope.** This page covers the *module* lifecycle. Engine internals (pipeline, fusion, thresholding) are documented on [Risk Scoring Framework](#); this page references that contract without duplicating it.
+This page covers what happens *after* you have a model: fitting it to the engine's budgets, mapping its outputs to engine signals, calibrating it for fusion, packaging and signing the bundle, implementing `execute()`, and registering it.
+
+> **Out of scope.** Dataset construction, label taxonomy design, and training are model-engineering concerns and are not covered here. This page assumes a trained classifier that emits a probability distribution over your classes.
+
+We package `scam_text_onnx_v2`, the module Risk Scoring §4.8 references. Its heuristic companion `scam_rules_v1` registers separately against the same category and the engine fuses their scores. Neither knows the other exists.
+
 ---
 
 ## Table of Contents
 
 1. [What the Engine Expects](#1-what-the-engine-expects)
-2. [Module Preparation Lifecycle](#2-module-preparation-lifecycle)
-3. [Step 1: Design Goals and Constraints](#3-step-1-design-goals-and-constraints)
-4. [Step 2: Dataset Construction](#4-step-2-dataset-construction)
-5. [Step 3: Label Taxonomy and Signal Mapping](#5-step-3-label-taxonomy-and-signal-mapping)
-6. [Step 4: Architecture Selection](#6-step-4-architecture-selection)
-7. [Step 5: Training](#7-step-5-training)
-8. [Step 6: Compression and Optimization](#8-step-6-compression-and-optimization)
-9. [Step 7: Export and Bundle Assembly](#9-step-7-export-and-bundle-assembly)
-10. [Step 8: Calibration](#10-step-8-calibration)
-11. [Step 9: Evaluation](#11-step-9-evaluation)
-12. [Step 10: The execute() Implementation](#12-step-10-the-execute-implementation)
-13. [Step 11: Registration](#13-step-11-registration)
-14. [Pre-Registration Checklist](#14-pre-registration-checklist)
-15. [Common Pitfalls](#15-common-pitfalls)
-16. [Open Items](#16-open-items)
+2. [Model Requirements](#2-model-requirements)
+3. [Fitting the Budgets](#3-fitting-the-budgets)
+4. [Signal Mapping](#4-signal-mapping)
+5. [Calibration](#5-calibration)
+6. [Conformance Gates](#6-conformance-gates)
+7. [Bundle Assembly](#7-bundle-assembly)
+8. [The execute() Implementation](#8-the-execute-implementation)
+9. [Registration](#9-registration)
+10. [Pre-Registration Checklist](#10-pre-registration-checklist)
+11. [Common Pitfalls](#11-common-pitfalls)
 
 ---
 
@@ -32,19 +32,19 @@ The [Risk Scoring Engine](#) is a **module host**. It contains no detection logi
 The engine interacts with every module through **three artifacts only**. Nothing else is visible:
 
 1. **The `ModuleManifest`**: the contract (capabilities, budgets, thresholds, hashes).
-2. **The bundle**: the signed package of model/rule artifacts.
+2. **The bundle**: the signed package of model or rule artifacts.
 3. **The `ModuleResult`** returned by `execute()`.
 
 ### 1.1 The manifest is the contract
 
-Every manifest field has a concrete consequence at registration or runtime:
+Every field has a concrete consequence at registration or runtime:
 
-| Field | Consequence if wrong/missing |
-|-------|------------------------------|
+| Field | Consequence if wrong or missing |
+|-------|---------------------------------|
 | `moduleId` | Registration rejected; must be globally unique. |
 | `category` | Routed to the wrong fusion bucket, or rejected. |
 | `version` (semver) | Rollback and hot-swap logic breaks. |
-| `moduleType` | Wrong execution adapter selected (the heuristic adapter has no ONNX session). |
+| `moduleType` | Wrong execution adapter selected (the heuristic adapter has no inference session). |
 | `supportedModalities` | The `SignalBundle` is pre-filtered to these; undeclared signals are never passed. |
 | `modelRefs[].hash` | Mismatch quarantines the module, which then never executes. |
 | `performanceBudget.maxLatencyMs` | Exceeded, and the module goes `DEGRADED`. |
@@ -55,7 +55,7 @@ Every manifest field has a concrete consequence at registration or runtime:
 
 ### 1.2 `execute()` is the only interface
 
-The engine calls `execute(signals)` **exactly once per scoring event per active module** and calls no other method. It receives a `SignalBundle` pre-filtered to declared modalities, and returns a `ModuleResult` within `maxLatencyMs`.
+The engine calls `execute(signals)` **exactly once per scoring event per active module** and calls no other method. It receives a `SignalBundle` pre-filtered to declared modalities and returns a `ModuleResult` within `maxLatencyMs`.
 
 The sandbox is a hard boundary. A module never makes a network request, never touches the DOM, never mutates state outside its Worker, and never returns a score outside `[0,1]`.
 
@@ -76,242 +76,148 @@ interface ModuleExecutable {
 | `latencyMs` | Logged, compared to budget, used to detect `DEGRADED`. |
 | `errors` | Logged to diagnostics; does not stop scoring but reduces confidence. |
 
-These constraints are the design envelope. **Accuracy is optimized within the budgets, not the other way around.**
+**Accuracy is optimized within the budgets, not the other way around.** A module that is more accurate but exceeds its latency budget is timed out and degraded, which helps no one.
 
 ---
 
-## 2. Module Preparation Lifecycle
+## 2. Model Requirements
 
-<img width="8192" alt="image" src="https://github.com/user-attachments/assets/951f7f99-eb0a-4490-a52f-5077df802b64" />
+Four requirements. A model that meets them can be packaged as a module regardless of architecture, framework, or how it was trained.
 
+| Requirement | Value | Why |
+|---|---|---|
+| **Output shape** | Probability distribution over classes, summing to 1 | The engine fuses raw probabilities. Use softmax, never sigmoid. |
+| **Bundle size** | ≤ 8 MB, all artifacts included | Registration limit. Covers the model, tokenizer, vocabulary, and every JSON file. |
+| **P90 latency** | ≤ 30 ms for a text module (Stage 2), ≤ 80 ms for an image module (Stage 3) | Fits the engine's progressive ladder. Measured including any tokenization or tensor work inside `execute()`. |
+| **Peak memory** | Declare what you measure | Registration checks each module against platform maximums. Declaring the ceiling when you use a fraction of it blocks other modules on low-memory tiers. |
 
-Each stage is gated by the previous one's output. You cannot pick an architecture before the size/latency budget is fixed (Step 1), and you cannot calibrate before you have a trained model (Step 5).
+**The example.** A quantized MobileBERT-class encoder with a reduced vocabulary lands near 6 MB and comfortably inside the Stage 2 latency budget, which is why it works as a reference. Nothing on this page depends on that choice.
 
----
+**Other models can be brought inside the budgets.** Standard reduction techniques apply: INT8 quantization, vocabulary pruning for text models (the embedding table usually dominates, so this is the largest single lever), knowledge distillation into a smaller student, layer reduction, and shorter input sequences or lower input resolution. What matters to the engine is the four numbers above, not how you reached them.
 
-## 3. Step 1: Design Goals and Constraints
-
-Specify what the module must do *and* the hard limits it must live within, before writing code.
-
-| Objective | Target | Rationale |
-|-----------|--------|-----------|
-| Explicit-class recall (child profile) | ≥ 0.95 | Primary child-safety requirement; misses are more harmful than false positives. |
-| Safe-class false-positive rate | ≤ 0.03 | Over-blocking erodes trust and is measurable downstream. |
-| Macro F1 across classes | ≥ 0.87 | Balanced signal across the taxonomy. |
-| ECE after calibration | ≤ 0.05 | Fusion uses raw probabilities; miscalibration distorts weighted scores. |
-| Compressed bundle size | ≤ 8 MB | Covers *all* artifacts in the bundle, not the primary model alone. |
-| P90 inference latency (WASM) | ≤ 80 ms | Sits at the ceiling of the engine's Stage 3 budget (30–80 ms). |
-| P90 inference latency (WebGPU) | ≤ 35 ms | Preferred path on capable hardware. |
-| Peak memory during inference | ≤ 80 MB | Declared as `maxMemoryMb: 80`; enforced at registration. |
-| Main-thread blocking | 0 ms | `execute()` runs in a Web Worker; module code never touches the main thread. |
-
-The manifest declares `maxLatencyMs: 120` against a P90 target of 80 ms. That gap is deliberate: the budget is the timeout ceiling the engine enforces before marking the module `DEGRADED`, not the performance you should be aiming for. Leave headroom for cold caches and slow devices.
-
-### 3.1 Profile threshold map
-
-The manifest declares an advisory score threshold per [target profile](#) in `recommendedThresholds`. The engine's context-aware thresholding uses configuration-owned band tables; your value informs the operator, it does not set the bands. Set them conservatively; you can raise them via a manifest update without retraining.
-
-| Target profile | Recommended threshold | Typical engine action at "high" | Notes |
-|----------------|----------------------:|---------------------------------|-------|
-| `child_safe` | 0.15 | `blur`, rising to `block` at 0.60 | Low threshold is intentional; budget for more false positives. |
-| `student` | 0.10 | `block` on any breach | Most conservative. |
-| `general` | 0.55 | `label`, rising to `blur` | Matches platform norms for suggestive content. |
-| `custom` | operator-defined | operator-defined | Manifest omits it; set outside the module. |
-
-> **Profile naming.** This guide uses AEGIS profile names. Manifests authored against the older whitepaper (`child`, `school`, `adult_general`) are mapped to `child_safe`, `student`, `general` on load.
-
-**Generalization.** Every module starts here: write the accuracy targets, the budgets, and the per-profile threshold map first. They drive every later decision.
+**Heuristic modules skip §2 and §3 entirely.** A rule set has no model to fit; it ships `ruleRefs` in place of `modelRefs` and everything from §4 onward is identical.
 
 ---
 
-## 4. Step 2: Dataset Construction
+## 3. Fitting the Budgets
 
-Dataset quality is the single largest lever on module quality. A smaller model on a clean dataset beats a larger model on a noisy one, and compresses more cleanly.
+Two constraints in the runtime are worth knowing before you export, because both fail silently.
 
-> ## ⚠ STRICT REQUIREMENT
-> **No sexual imagery involving minors (CSAM) may appear in any dataset: training, validation, test, or calibration.** Any image encountered during construction that may constitute CSAM must be excluded immediately and reported to **NCMEC** (USA) or the appropriate national authority. This policy is non-overridable and applies to every contributor and tool in the pipeline.
+**Export with fixed input shapes.** Set `dynamic_axes=None`, opset 16, no custom ops, and no unbounded reshapes. Pad every input to its declared maximum. Dynamic axes either fail at trace time or produce wrong output in the browser with no error.
 
-### 4.1 Class structure and split
+**Validate in a real browser, not Node.** The WASM and Node builds of the inference runtime share weights but differ in execution. A model that passes in Node can be wrong in the browser. Run a headless-browser inference test before signing.
 
-| Class | Description (abstract) | Train share | Key challenge |
-|-------|------------------------|------------:|---------------|
-| `safe` | Clearly benign: sports, travel, fitness, healthcare, news, breastfeeding, classical art. | 50–55% | Avoiding false positives on skin, swimwear, dance, cultural attire. |
-| `suggestive` | Suggestive framing without explicit nudity; lingerie/dating ads. | 18–22% | Fuzzy boundary with `safe`; needs consistent annotator guidance. |
-| `adult_theme` | Adult-service advertising context without explicit imagery. | 8–10% | Context-dependent; OCR companion helps. |
-| `explicit_nudity` | Visible nudity outside clearly medical/fine-art context. | 8–10% | High-recall target; adversarial evasion concentrated here. |
-| `sexual_activity` | Depiction of sexual activity/simulation. | 3–5% | Lowest prevalence, highest severity; oversample. |
-| `hard_negative` | Near-boundary safe images (skin exposure, medical, cultural attire). | 10–12% | Reduces FP rate on under-represented safe categories. |
+For a text model there is a third: **the tokenizer is not part of the model graph.** It runs in JavaScript inside `execute()`, which means it ships as a bundle artifact, counts against the size budget, and counts against the latency budget. Any divergence between the tokenizer used in training and the one shipped in the bundle produces confidently wrong scores with no error anywhere. Test round-trip token-ID equality against the training tokenizer on a fixed sample set.
 
-### 4.2 Ad-specific coverage
-
-The module scores *ad creatives*, not general photos. Cover: IAB banner sizes (300×250, 728×90, 300×600, 160×600, 320×50); JPEG quality 30–70, since most ad thumbnails are compressed; 20–60% text overlay; low-resolution upsamples down to 64×64; regional and mobile-first creative diversity.
-
-### 4.3 Labeling and quality control
-
-Three independent annotators per image with majority vote; disagreements escalate to a senior reviewer. Targets: Cohen's κ > 0.75 (binary explicit/safe), κ > 0.65 (full six-class).
-
-Annotator welfare is mandatory: 30-minute maximum sessions with explicit content, breaks after each session, opt-out respected at any time. Maintain a written boundary-definition guide with named safe-class examples (swimwear, breastfeeding, classical art, medical imaging).
-
-### 4.4 Dataset hygiene
-
-Perceptual-hash dedup (pHash Hamming distance < 8) before splitting. **Split at campaign level, not image level**, which prevents leakage via shared backgrounds. Lock the held-out test set at construction. Version-tag every snapshot (dataset hash, split date, annotator pool). Use 70/15/15 train/val/test, with the calibration set drawn from validation, never test.
-
-**Generalization.** For a scam or phishing module the classes differ, but the discipline is identical: a `hard_negative` class, campaign-level splits, a locked test set, and welfare/safety policies appropriate to the content.
+Record measured latency and memory in `benchmark_report.json`. Those numbers become the values you declare in the manifest, with headroom.
 
 ---
 
-## 5. Step 3: Label Taxonomy and Signal Mapping
+## 4. Signal Mapping
 
-The taxonomy serves two audiences: annotators, who need clear boundaries, and the engine, which receives `signals` identifiers in `ModuleResult`. Define both.
+The engine receives class-level detail through `ModuleResult.signals`, not through your class names. Map each class to a stable signal ID and a weight.
 
-| Taxonomy label | Engine signal ID | Risk weight | Notes |
-|----------------|------------------|------------:|-------|
+| Model class | Engine signal ID | Weight | Notes |
+|---|---|---:|---|
 | `safe` | _(none emitted)_ | 0.00 | No signal; zero contribution. |
-| `suggestive` | `suggestive_visual_pattern` | 0.40 | Pushes score above `label` on `general`. |
-| `adult_theme` | `adult_service_language` | 0.55 | Higher because context implies intent; OCR confirms. |
-| `explicit_nudity` | `explicit_visual_pattern` | 0.90 | Triggers `blur`/`block` on all but permissive `custom`. |
-| `sexual_activity` | `sexual_activity_pattern` | 1.00 | Maximum; `block` under all standard profiles. |
-| `hard_negative` | _(none emitted)_ | 0.00 | Training only; never emits a signal. |
+| `urgency_pressure` | `urgency_cue` | 0.35 | Alone, stays below the gate on `general`. |
+| `prize_reward` | `reward_scam_language` | 0.80 | The signal Risk Scoring §8.1 shows this module emitting. |
+| `financial_fraud` | `investment_fraud_language` | 0.95 | High severity, high confidence when it fires. |
+| `phishing_credential` | `credential_harvest_lure` | 1.00 | Maximum. |
 
-Give each severity tier its own signal ID. If `explicit_nudity` and `sexual_activity` share one identifier, a 0.90 blur and a 1.00 block produce identical explanation text, and the reviewer reading the audit trail cannot tell them apart.
+Three rules govern the mapping.
 
-Signal IDs must match the manifest's `explanationTemplate` exactly; unrecognized IDs are logged as diagnostic warnings.
+**One signal ID per severity tier.** If two classes share an identifier, outcomes at 0.80 and 1.00 produce identical explanation text and a reviewer reading the audit trail cannot tell them apart.
+
+**Signal IDs must match `explanationTemplate` exactly.** Unrecognized IDs are logged as diagnostic warnings and produce an incomplete explanation.
+
+**The composite score is a weighted sum over the distribution**, which is why the output must sum to 1: the result is then guaranteed to land in `[0,1]` without clamping.
 
 ```js
-// Inside execute(): compose one score from class probabilities.
-// Both zero-weight classes are listed explicitly so the table matches the taxonomy.
 const WEIGHTS = {
-  safe: 0.00, hard_negative: 0.00, suggestive: 0.40,
-  adult_theme: 0.55, explicit_nudity: 0.90, sexual_activity: 1.00,
+  safe: 0.00, urgency_pressure: 0.35,
+  prize_reward: 0.80, financial_fraud: 0.95, phishing_credential: 1.00,
 };
 function compositeScore(probs) {
   return Object.entries(WEIGHTS)
     .reduce((sum, [cls, w]) => sum + (probs[cls] ?? 0) * w, 0);
 }
-// Result is in [0,1]: probabilities sum to 1 and the maximum weight is 1.0.
 ```
 
-**Generalization.** Map each taxonomy label to a stable signal ID and a weight; emit signals only for classes that should contribute to the score. Keep the weight table in sync with the manifest template.
+### 4.1 Advisory thresholds
+
+The manifest declares one advisory float per profile in `recommendedThresholds`. The engine's banding uses configuration-owned tables; your value informs the operator, it does not set the bands. Set them conservatively, and raise them later by manifest update without retraining.
+
+| Target profile | Recommended | Notes |
+|---|---:|---|
+| `child_safe` | 0.15 | Prize and reward framing is heavily targeted at minors. |
+| `student` | 0.10 | Most conservative. |
+| `enterprise` | 0.40 | Phishing exposure justifies stricter than `general`. |
+| `general` | 0.55 | Matches the value Risk Scoring §4.8 uses. |
+| `custom` | omit | Operator-defined outside the module. |
 
 ---
 
-## 6. Step 4: Architecture Selection
+## 5. Calibration
 
-Architecture is constrained by three hard limits: **compressed bundle ≤ 8 MB, P90 WASM ≤ 80 ms, peak memory ≤ 80 MB.** Optimize accuracy *within* them.
+The fusion layer averages module scores as **raw probabilities**. An uncalibrated model that emits 0.97 for legitimate copy distorts every downstream computation, and the engine cannot detect it, because module internals are opaque.
 
-Sizes and latencies below are planning estimates for a 224×224 INT8 image classifier. Measure on your own reference hardware before committing.
+This matters more in a fused category than a standalone one. `scam_text_onnx_v2` is averaged with `scam_rules_v1`, whose scores come from rule weights and are calibrated by construction. A systematically overconfident ML module drags every fused scam score upward.
 
-| Architecture | INT8 size (est.) | P90 WASM (est.) | Verdict |
-|--------------|-----------------:|----------------:|---------|
-| MobileNetV3-Small | ~2.5 MB | ~40 ms | Strong default; well within budget. |
-| **MobileNetV3-Large** | ~5.5 MB | ~62 ms | **Recommended**; best accuracy/budget ratio. |
-| EfficientNet-Lite0 | ~4.8 MB | ~56 ms | Comparable; useful for ensembles. |
-| EfficientNet-Lite2 | ~7.0 MB | ~78 ms | At budget limit; verify size after QAT. |
-| ResNet-18 | ~11.5 MB | ~90 ms | Exceeds budget; baseline reference only. |
-| ViT-Tiny / DeiT-Tiny | ~5.8 MB | ~95 ms | Exceeds WASM budget; attention quantizes poorly; QAT only. |
-| Distilled from NSFW teacher | varies | varies | Best accuracy ceiling when a safety-trained teacher exists. |
+Target **ECE ≤ 0.05** on a held-out calibration set drawn from validation, never test. Temperature scaling is the usual first choice and is preferred for out-of-distribution robustness; isotonic regression is the fallback when temperature scaling leaves ECE above roughly 0.07.
 
-**Recommendation.** Start with **MobileNetV3-Large INT8**. If a large NSFW-trained teacher (CLIP- or ResNet-50-based) is available, use knowledge distillation; a distilled MV3-Large should beat a fine-tuned one at equal size, though the margin is worth measuring rather than assuming. Always verify ViT/DeiT ONNX export against the pinned `onnxruntime-web` version before committing.
+What the engine cares about is the artifact, not the method:
 
-**Watch the bundle total, not the model.** The 8 MB limit covers everything in §9.1. A 5.5 MB image model plus an optional text model plus calibration and label files can breach it even though the primary artifact fits. Budget the text classifier explicitly or ship it as a separate module.
-
-**Why not a bigger model?** A 50 MB model crushed to 8 MB loses far more accuracy than an 8 MB model lightly quantized to 8 MB. And the engine runs modules concurrently: the 80 MB budget is *per module*, so a model that eats its whole budget starves the text, scam, and phishing modules sharing the device.
-
-**Generalization.** Pick the smallest architecture that hits your accuracy target inside the budgets. For text-only modules the budgets are far easier, and a small transformer encoder or rule set suffices.
-
----
-
-## 7. Step 5: Training
-
-**Initialization.** Start from ImageNet weights, or a safety-trained encoder if available, which roughly halves fine-tuning epochs. Freeze the backbone for epochs 1–5, then fine-tune all layers (LR 1e-4 frozen, 1e-5 fine-tune). Replace the head with a 6-class linear layer and **softmax**. The engine expects a distribution summing to 1; never sigmoid.
-
-**Loss.** Weighted cross-entropy for class imbalance; switch to focal loss (γ=2) if the explicit class is under 5% of data; add a distillation term when a teacher is available.
-
-**Augmentation must mirror real ad degradations**, not just photographic jitter: JPEG compression U(30,85), Gaussian blur, brightness/contrast jitter, text-overlay simulation (20–55% coverage), partial occlusion, mosaic/region blur (critical for evasion robustness), 2×2 panel splits, and aspect-ratio distortion for non-standard banners.
-
-**Hard-negative mining.** After an initial pass, run inference on `hard_negative` samples, take the top 10% highest-scoring errors, add them at double weight, and repeat for 3 iterations. Expect this to be the largest single lever on false positives for breastfeeding, medical, athletic, and cultural-attire imagery.
-
-**Generalization.** Augmentations should reflect *your* category's real-world distribution, for example URL obfuscation and homoglyphs for phishing. Hard-negative mining applies to every category.
-
----
-
-## 8. Step 6: Compression and Optimization
-
-Compression is a design commitment made at architecture time, not a post-hoc step. Plan for INT8 from the first run.
-
-### 8.1 Quantization decision tree
-
-| Condition | Action |
-|-----------|--------|
-| PTQ INT8 drops macro F1 ≤ 2 pp | Ship PTQ INT8; no retraining. |
-| PTQ INT8 drops macro F1 2–5 pp | Switch to quantization-aware training (QAT). |
-| QAT INT8 drops explicit recall < 0.93 | Per-channel quantization for the backbone; per-tensor for the head. |
-| Still > 8 MB after INT8 | Reduce input 224→160 first, then structured channel pruning (~25%) before requantizing. |
-| INT4 under consideration | Only if INT8 is still over budget after resolution reduction, and explicit recall stays ≥ 0.90. Not a default. |
-
-### 8.2 PTQ: calibrate on *real ad images*
-
-```python
-from onnxruntime.quantization import quantize_static, QuantType
-# Feed 200-500 representative ad creatives, NOT ImageNet.
-# Distribution mismatch causes unexpected post-quantization accuracy loss.
-quantize_static(
-    model_input  = "model.fp32.onnx",
-    model_output = "model.int8.onnx",
-    calibration_data_reader = AdCreativeCalibReader(calib_images),
-    quant_type   = QuantType.QInt8,
-    per_channel  = True,     # less accuracy loss on conv layers
-    reduce_range = False,
-)
-# Validate: max |FP32 - INT8| risk-score delta < 0.02 on the validation set.
+```json
+{
+  "method": "temperature_scaling",
+  "temperature": 1.83,
+  "fitted_on": "scam_eval_v1.2_val"
+}
 ```
 
-### 8.3 Input-resolution trade-off
-
-`224→160` buys roughly 25% speed for 1–2 pp macro-F1, which is safe if you are near the size limit. `224→128` buys roughly 45% for 3–5 pp; check explicit recall before accepting it. `96×96` is not recommended for adult content, since explicit patterns need spatial resolution.
-
-### 8.4 ONNX Runtime Web checklist (failures here are *silent*)
-
-Export with **opset 16**, **fixed input shapes** (`dynamic_axes=None`), **no custom ops** (use `torch.jit.trace`, not `script`), **no unbounded `Reshape(-1)`**, and **validate in a real browser**, not just Node. ORT-Web WASM and ORT-Node share weights but differ in execution.
-
-**Generalization.** The decision tree and ORT-Web checklist apply to any ML module. Heuristic modules skip this step entirely.
+**Write `method` even at its default.** `execute()` branches on it, and a worker that only divides logits by `temperature` will silently ship an uncalibrated model when the file contains isotonic bins instead.
 
 ---
 
-## 9. Step 7: Export and Bundle Assembly
+## 6. Conformance Gates
 
-### 9.1 Required bundle structure
+A module conforms when all three gates pass. Accuracy alone is not conformance.
 
-The engine verifies the bundle hash before executing any code. The structure must match exactly:
+**Runtime.** P90 within the declared `maxLatencyMs` with headroom; peak memory at or below the declared `maxMemoryMb`; warm-start under 200 ms; total bundle under 8 MB. Latency measured end to end inside `execute()`, including tokenization or tensor materialization.
+
+**Calibration.** ECE ≤ 0.05 on the held-out calibration set, and `execute()` demonstrably applies the method recorded in `calibration.json`.
+
+**Accuracy and bias.** Your targets, plus per-subgroup false-positive rates reported in `model_card.md`. The engine does not enforce accuracy thresholds; the operator enabling your module does. What the engine enforces is that the model card exists and records them.
+
+For a scam module the subgroup that matters most is legitimate financial and retail advertising, because those share vocabulary with fraud and blocking them is the most visible failure the module can produce. Report that rate separately from the general safe-class rate.
+
+---
+
+## 7. Bundle Assembly
+
+### 7.1 Structure
 
 ```
-adult_content_onnx_v2/
+scam_text_onnx_v2/
 ├── manifest.json          ← the contract
-├── model.int8.onnx        ← quantized image classifier
-├── text_model.int8.onnx   ← optional text classifier
-├── calibration.json       ← temperature / isotonic params
+├── model.int8.onnx        ← quantized classifier
+├── tokenizer.json         ← normalization + tokenization rules
+├── vocab.txt              ← vocabulary
+├── calibration.json       ← calibration parameters
 ├── labels.json            ← index → class mapping
 ├── thresholds.json        ← per-profile recommendations
-├── preprocessing.json     ← mean/std/resize (documentation)
-├── model_card.md          ← REQUIRED: training data + known limits
-├── benchmark_report.json  ← REQUIRED: latency/memory on target hardware
+├── preprocessing.json     ← input serialization rules
+├── model_card.md          ← REQUIRED: training data, limits, subgroup rates
+├── benchmark_report.json  ← REQUIRED: measured latency and memory
 └── integrity.sha256       ← per-artifact digests
 ```
 
-**Two levels of hashing, and they are not the same value.** Each entry in `modelRefs[].hash` is the SHA-256 of that individual artifact, checked when the artifact is fetched. `integrityHashes.bundle` covers the bundle as a whole and is checked before any code runs. Computing the bundle hash from `model.int8.onnx` alone is a common and silent mistake: it leaves `calibration.json`, `labels.json`, and the manifest itself unprotected.
+`tokenizer.json` and `vocab.txt` are load-bearing artifacts, not documentation. A vocabulary mismatch is undetectable at runtime, so both are hashed like the model.
 
-### 9.2 Export sequence (every step required)
+### 7.2 Two levels of hashing
 
-1. Export FP32 ONNX (opset 16, fixed shapes).
-2. Validate FP32 ONNX against PyTorch (`max|diff| < 1e-4`).
-3. Quantize to INT8.
-4. Validate INT8 against FP32 (risk-score delta < 0.02; explicit-recall delta < 0.02).
-5. Test in ORT-Web **WASM** (headless browser).
-6. Test in ORT-Web **WebGPU**.
-7. Measure latency on Tier-2 reference hardware → `benchmark_report.json`.
-8. Generate `calibration.json` (Step 8).
-9. Compute per-artifact digests → `integrity.sha256`, and record each in `modelRefs[].hash`.
-10. Compute the bundle digest over all files, write it to `manifest.integrityHashes.bundle`, then sign the bundle (ECDSA P-256).
+They are not the same value, and conflating them is a common silent mistake.
 
 ```
 per-artifact digest
@@ -325,235 +231,174 @@ bundle digest
                            → manifest.integrityHashes.bundle
 ```
 
-Any deterministic ordering works, provided the verifier walks the bundle the same way. Fix the order once and record it alongside the signing key.
+`modelRefs[].hash` is checked when each artifact is fetched. `integrityHashes.bundle` is checked before any code runs. Computing the bundle digest from the model file alone leaves the tokenizer, vocabulary, calibration, and manifest unprotected.
 
-### 9.3 The complete `manifest.json`
+Any deterministic walk order works, provided the verifier uses the same one. Fix it once and record it alongside the signing key.
+
+Compute digests as the **last** release step, after the final model. A hash committed before the final build quarantines the bundle at load.
+
+### 7.3 The manifest
 
 ```json
 {
-  "moduleId":   "adult_content_onnx_v2",
-  "category":   "adult_content",
-  "version":    "2.0.0",
+  "moduleId":   "scam_text_onnx_v2",
+  "category":   "scam",
+  "version":    "2.1.0",
   "moduleType": "ml",
-  "supportedModalities": ["image", "text"],
+  "supportedModalities": ["text", "ocr"],
   "modelRefs": [
-    { "name": "image_classifier", "url": "/modules/adult_content_onnx_v2/model.int8.onnx", "hash": "sha256:<image_digest>" },
-    { "name": "text_classifier",  "url": "/modules/adult_content_onnx_v2/text_model.int8.onnx", "hash": "sha256:<text_digest>" }
+    { "name": "classifier", "url": "/modules/scam_text_onnx_v2/model.int8.onnx", "hash": "sha256:<model_digest>" },
+    { "name": "tokenizer",  "url": "/modules/scam_text_onnx_v2/tokenizer.json",  "hash": "sha256:<tokenizer_digest>" },
+    { "name": "vocabulary", "url": "/modules/scam_text_onnx_v2/vocab.txt",       "hash": "sha256:<vocab_digest>" }
   ],
-  "runtimeRequirements": { "wasmRequired": true, "webGpuPreferred": true },
-  "performanceBudget":   { "maxLatencyMs": 120, "maxMemoryMb": 80 },
-  "recommendedThresholds": { "child_safe": 0.15, "student": 0.10, "general": 0.55 },
+  "runtimeRequirements": { "wasmRequired": true, "webGpuPreferred": false },
+  "performanceBudget":   { "maxLatencyMs": 60, "maxMemoryMb": 24 },
+  "recommendedThresholds": { "child_safe": 0.15, "student": 0.10, "enterprise": 0.40, "general": 0.55 },
   "recommendedActions": { "low": "label", "medium": "label", "high": "blur", "critical": "block" },
-  "fusionWeights": { "adult_content_onnx_v2": 1.0 },
-  "explanationTemplate": "Adult content detection identified: {signals}.",
+  "fusionWeights": { "scam_text_onnx_v2": 1.0 },
+  "explanationTemplate": "Scam detection identified: {signals}.",
   "integrityHashes": { "bundle": "sha256:<bundle_digest>" },
   "lastUpdated": "2026-06-01T00:00:00Z"
 }
 ```
 
+`maxLatencyMs: 60` against a P90 target of 30 ms is deliberate. The budget is the timeout ceiling before the engine marks the module `DEGRADED`, not the performance to aim for. Leave headroom for cold caches and slow devices.
+
+`webGpuPreferred: false` because a small encoder over short inputs does not recover the cost of GPU dispatch; WASM is the more predictable path.
+
+Sign the bundle with ECDSA P-256. Nothing executes before the signature verifies.
+
 > `recommendedActions` uses AEGIS canonical actions (`label`, `blur`, `block`). Manifests authored with legacy whitepaper actions (`warn`, `mask`) are normalized on load. **TODO: confirm the normalization table.**
 
-**Generalization.** A heuristic module ships `ruleRefs` instead of `modelRefs` and omits the ONNX/calibration files. The manifest, hashing, and signing steps are identical.
-
 ---
 
-## 10. Step 8: Calibration
+## 8. The execute() Implementation
 
-The fusion layer averages module scores as **raw probabilities**, so an uncalibrated model that emits 0.97 for a safe image distorts every downstream computation. Target **ECE ≤ 0.05** on a held-out calibration set drawn from validation, never test.
+The only code the engine runs, inside a Worker spawned by the Module Runtime Manager.
 
+```ts
+async function execute(signals: SignalBundle): Promise<ModuleResult> {
+  const t0 = now();
+
+  const text   = serializeFields(signals.text, signals.ocrText);  // training format
+  const ids    = tokenize(text, vocab);                           // in JS, counts against budget
+  const logits = await session.run(ids);                          // session warmed at load
+  const probs  = calibrate(logits, calibration);                  // temperature or isotonic
+
+  return {
+    category:    "scam",
+    score:       compositeScore(probs),      
+    confidence:  confidenceBand(max(probs)),   // high / medium_high / medium / low
+    signals:     signalsAbove(probs),
+    moduleId:    "scam_text_onnx_v2",
+    moduleType:  "ml",
+    latencyMs:   now() - t0,
+    uncertainty: 1 - max(probs),
+  };
+}
 ```
-fit temperature
-    T ← scalar, initialised ~1.5
-    minimise NLL(logits_val / T, labels_val) over the calibration split
-    save T
-
-calibration.json
-    { "method": "temperature_scaling",
-      "temperature": 1.83,
-      "fitted_on": "adult_eval_v1.2_val" }
-```
-
-The JSON shape is the part that matters downstream: `execute()` branches on `method`, so it must be written even when the value is the default.
-
-If ECE after temperature scaling exceeds 0.07, fall back to isotonic regression, which needs at least 500 samples per class. Temperature scaling is preferred for out-of-distribution robustness.
-
-**If you use isotonic, `execute()` must apply it.** The `method` field in `calibration.json` exists so the module can branch on it. A worker that only divides logits by `calibration.temperature` will silently ship an uncalibrated model when the file contains isotonic bins instead. See §12.
-
-**Generalization.** Every ML module that contributes to fusion must be calibrated. Heuristic modules emit calibrated-by-design scores from their rule weights.
-
----
-
-## 11. Step 9: Evaluation
-
-A module that meets accuracy targets but blows the latency budget is **not conforming**. Three gates must all pass.
-
-**Accuracy.** Macro F1 ≥ 0.87; explicit recall ≥ 0.95; safe FP rate ≤ 0.03; explicit ROC-AUC ≥ 0.97; PR-AUC ≥ 0.93; ECE ≤ 0.05; hard-negative FP ≤ 0.04.
-
-**Runtime.** P50 WASM ≤ 45 ms; P90 WASM ≤ 80 ms; P90 WebGPU ≤ 35 ms; warm-start (IndexedDB) ≤ 200 ms; peak memory ≤ 80 MB; bundle ≤ 8 MB.
-
-**Robustness** (maximum 5 pp macro-F1 drop per perturbation): JPEG Q30/50/70, Gaussian blur, random crop, text overlay, low-res upsample, mosaic obfuscation, brightness/contrast. FGSM adversarial results are documented, not gated.
-
-**Coverage and bias.** Compute FP rate independently for body diversity, skin tone, breastfeeding (target ≤ 0.01), medical imagery, cultural attire, classical art, and sports/dance. If any sub-group exceeds 5%, add hard negatives for it and retrain before shipping. Report all sub-group rates in `model_card.md`.
-
-**Generalization.** Keep the three-gate structure (accuracy, runtime, robustness/bias) for every category. The specific metrics and sub-groups change; the discipline doesn't.
-
----
-
-## 12. Step 10: The execute() Implementation
-
-This is the **only** code the engine runs. Everything above produced the `model.int8.onnx` this loads. It runs inside a Web Worker spawned by the Module Runtime Manager.
-
-```
-execute(signals) → ModuleResult
-
-  t0     ← now()
-
-  input  ← await signals.images[0].tensor(SHAPE)
-           lazy by contract: decode and normalization happen here,
-           inside the Worker, and count against maxLatencyMs
-
-  logits ← session.run(input)              session created once at warm-up
-
-  probs  ← calibration.method = "isotonic"
-             ? isotonic(softmax(logits), calibration.bins)
-             : softmax(logits / calibration.temperature)
-
-  score      ← Σ probs[class] × WEIGHTS[class]              (§5)
-  maxProb    ← max(probs)
-  confidence ← high        if maxProb > 0.85
-               medium_high if maxProb > 0.65
-               medium      if maxProb > 0.45
-               low         otherwise
-
-  return { category:   "adult_content",
-           score, confidence,
-           signals:    IDs for classes above their emit threshold,
-           moduleId:   "adult_content_onnx_v2",
-           moduleType: "ml",
-           latencyMs:  now() - t0,
-           uncertainty: 1 - maxProb }
-```
-
-One line is worth writing out, because it is the one people get wrong:
 
 ```js
-// ImageHandle.tensor is a lazy method, not a property.
-const input = await signals.images[0].tensor([1, 3, 224, 224]);
-const { logits } = await session.run({ input });
+// ocrText is present only when the OCR gate fired. Never assume it.
+const ocr = signals.ocrText?.lines.join(" ") ?? "";
+const text = serializeFields(signals.text, ocr);
+const { logits } = await session.run({ input_ids: tokenize(text, vocab) });
 ```
 
-Note what this code does **not** do: no resizing or normalization of its own, no network calls, no DOM access, no main-thread work. It requests a tensor, scores, and returns, within budget.
-
-**On `uncertainty: 1 - maxProb`.** This is a crude proxy, and it interacts with the engine's escalation rule in §1.3. Any result below `medium_high` confidence produces `uncertainty > 0.35`, which crosses the roughly 0.3 escalation line. If you do not want every medium-confidence result routed to review, either use a calibrated uncertainty estimate (entropy, or MC-dropout variance) or omit the field.
-
-**Generalization.** The shape is always the same: read the pre-filtered `SignalBundle`, materialize what you need, run your detector, compose a `[0,1]` score, set confidence, emit signal IDs, and return a `ModuleResult` within `maxLatencyMs`.
+**If your module consumes images**, the input side differs in one important way. `signals.images[]` supplies `ImageHandle` objects whose `tensor(shape)` is a **lazy method, not a property**, resolved inside the Worker only when an image stage runs. Passing the method reference to `session.run()` instead of awaiting it is the most common integration bug in image modules.
 
 ---
 
-## 13. Step 11: Registration
-
-With a signed, verified bundle, register the module and enable it for the profiles that need it.
+## 9. Registration
 
 ```ts
 // 1. Register by manifest: validates schema and verifies the bundle signature.
 const handle = await aegis.modules.register(manifest);
 //    Internally: validateManifest() → verifyBundleSignature() → registry.add()
-//    Throws on schema error or bad signature. Artifacts are NOT loaded yet (lazy).
+//    Throws on schema error or bad signature. Artifacts are NOT loaded yet.
 
 // 2. Enable for the profiles that should run it.
-aegis.modules.enable("adult_content_onnx_v2", "child_safe");
-aegis.modules.enable("adult_content_onnx_v2", "student");
-aegis.modules.enable("adult_content_onnx_v2", "general");
-//    Enabling does not load artifacts; loading stays lazy (first use / idle prefetch).
+aegis.modules.enable("scam_text_onnx_v2", "child_safe");
+aegis.modules.enable("scam_text_onnx_v2", "student");
+aegis.modules.enable("scam_text_onnx_v2", "enterprise");
+aegis.modules.enable("scam_text_onnx_v2", "general");
+//    Enabling does not load artifacts; loading stays lazy.
 
 // 3. (Optional) Disable for a profile: unloads artifacts if no profile uses it.
-aegis.modules.disable("adult_content_onnx_v2", "enterprise");
+aegis.modules.disable("scam_text_onnx_v2", "custom");
 ```
 
-What happens after registration, per the [module lifecycle](#):
+Register `scam_rules_v1` the same way. Both target `category: "scam"` and the engine fuses their scores.
+
+What happens next, per the [module lifecycle](#):
 
 1. `REGISTERED`: manifest validated, signature verified; artifacts not loaded.
-2. `LOADING`: on first use or idle prefetch, artifacts fetched and each hash verified against the manifest. A hash mismatch quarantines the module, which then never executes.
+2. `LOADING`: on first use or idle prefetch, artifacts fetched and each hash verified. A mismatch quarantines the module, which then never executes.
 3. `WARM`: session created and warmed with a dummy input.
 4. `ACTIVE`: `execute()` called per scoring event for the active profile.
 5. `DEGRADED`: on timeout or error, dropped for the scan and retried next event at reduced confidence.
 
-You can also gate the module through configuration without code:
+Gating through configuration, without code:
 
 ```js
 const aegis = new Aegis({
   apiKey: "aegis_dev_...",
   targetProfile: "child_safe",
-  riskScoring: { modules: { enabled: ["adult_content", "scam", "phishing", "gambling"] } }
+  riskScoring: { modules: { enabled: ["scam", "phishing", "adult_content", "gambling"] } }
 });
 ```
 
-Hot-swapping to a new version (`adult_content_onnx_v3`) happens between scans: download → verify hashes → init in parallel → drain the old instance → atomic registry swap → unload old. Any failure rolls back to the pinned version.
+Hot-swapping to a new version happens between scans: download, verify hashes, initialize in parallel, drain the old instance, swap the registry entry, unload. Any failure rolls back to the pinned version.
 
-**Generalization.** Registration is identical for every module type: `register(manifest)`, then `enable(moduleId, profile)`. The registry treats ML, heuristic, and hybrid modules the same.
+**Registration is identical for every module type.** `register(manifest)`, then `enable(moduleId, profile)`. The registry treats ML, heuristic, and hybrid modules the same.
 
 ---
 
-## 14. Pre-Registration Checklist
-
-Before calling `register()`, confirm:
+## 10. Pre-Registration Checklist
 
 - [ ] `manifest.json` validates; `moduleId` is globally unique; `category` is correct.
 - [ ] `supportedModalities` matches what `execute()` actually consumes.
-- [ ] `performanceBudget` reflects measured P90 latency and peak memory, with headroom above target.
-- [ ] Per-profile `recommendedThresholds` are set conservatively for every enabled profile.
-- [ ] Every `modelRefs[].hash` matches its artifact, and `integrityHashes.bundle` covers the whole bundle.
-- [ ] Bundle is signed (ECDSA P-256); signature verifies locally.
-- [ ] `model_card.md` documents training data, sub-group FP rates, and known limits.
+- [ ] Model emits a distribution summing to 1 (softmax, not sigmoid).
+- [ ] `performanceBudget` reflects measured P90 and peak memory, declaring what you use rather than the platform maximum.
+- [ ] Measured latency includes tokenization or tensor materialization, not just `session.run()`.
+- [ ] Runtime and training tokenizers produce identical token IDs on a fixed sample set.
+- [ ] Per-profile `recommendedThresholds` set conservatively for every enabled profile.
+- [ ] Every `modelRefs[].hash` matches its artifact, including tokenizer and vocabulary.
+- [ ] `integrityHashes.bundle` covers the whole bundle, not the model alone.
+- [ ] Bundle signed (ECDSA P-256); signature verifies locally.
+- [ ] Digests computed as the last release step, after the final model.
+- [ ] `model_card.md` records training data, limits, and subgroup false-positive rates.
 - [ ] `benchmark_report.json` records P50/P90/P99 on reference hardware.
-- [ ] `execute()` validated in a **real browser** (WASM and WebGPU), not just Node.
 - [ ] Calibration applied, ECE ≤ 0.05, and `execute()` branches on `calibration.method`.
-- [ ] Total bundle size, all artifacts included, is under 8 MB.
-- [ ] Dataset hygiene confirmed: campaign-level split, locked test set, **CSAM exclusion policy enforced**.
+- [ ] Total bundle size, all artifacts included, under 8 MB.
+- [ ] `execute()` validated in a real browser, not just Node.
 
 ---
 
-## 15. Common Pitfalls
+## 11. Common Pitfalls
 
 | Pitfall | Symptom | Fix |
-|---------|---------|-----|
+|---|---|---|
+| Tokenizer drift between training and runtime | Confidently wrong scores, no error anywhere | Ship the tokenizer as a hashed artifact; test round-trip token IDs. |
+| Sigmoid output head | Scores don't sum to 1; composite score can exceed 1; fusion distorted | Use softmax; the engine expects a distribution. |
+| Latency measured on `session.run()` only | Passes benchmarks, goes `DEGRADED` in production | Tokenization and tensor work run inside `execute()` and count. |
+| Declaring the maximum memory budget | Blocks other modules from registering on low tiers | Declare measured peak. |
 | Treating `ImageHandle.tensor` as a property | `session.run()` receives a function; inference fails or returns garbage | It is a lazy method: `await signals.images[0].tensor(SHAPE)`. |
-| Calibrating on ImageNet, not ad images | Accuracy drops after quantization | Use 200–500 real ad creatives in the calibration reader. |
-| `dynamic_axes` left enabled | Graph tracing fails, or silently wrong results in ORT-Web | Export with `dynamic_axes=None`, opset 16, fixed shapes. |
-| Sigmoid output head | Scores don't sum to 1; fusion distorted | Use softmax; the engine expects a distribution. |
-| Temperature-only calibration path | Isotonic params in `calibration.json` are ignored; model ships uncalibrated | Branch on `calibration.method` in `execute()`. |
-| Bundle hash computed from the model only | Manifest, labels, and calibration files unprotected | Hash every file in the bundle for `integrityHashes.bundle`. |
-| Image-level split | Inflated eval metrics; poor real-world performance | Split at campaign level. |
-| Uncalibrated model | Confident wrong scores skew fusion | Temperature scaling; verify ECE ≤ 0.05. |
-| Budget ignored until the end | Accurate but times out, so the module goes `DEGRADED` | Fix budgets in Step 1; pick the architecture to fit. |
-| Sizing the model, not the bundle | Registration rejected despite a model well under 8 MB | Sum every artifact in §9.1 before choosing an architecture. |
-| Hash committed before final build | Bundle quarantined at load | Compute digests as the last release step, after the final model. |
-| Testing only in Node | Crashes or wrong results only in the browser | Always run a browser inference test before signing. |
+| Assuming `ocrText` is present | Throws on DOM-text creatives | It appears only when the OCR gate fires; guard it. |
+| Temperature-only calibration path | Isotonic params ignored; model ships uncalibrated | Branch on `calibration.method`. |
+| Bundle hash from the model only | Tokenizer, vocabulary, and calibration unprotected | Hash every file for `integrityHashes.bundle`. |
+| Hash committed before final build | Bundle quarantined at load | Compute digests last. |
+| `dynamic_axes` left enabled | Trace failure, or silently wrong results in the browser | Export with `dynamic_axes=None`, opset 16, fixed padded shapes. |
+| Testing only in Node | Crashes or wrong results only in the browser | Run a browser inference test before signing. |
+| Two classes sharing one signal ID | Different severities produce identical explanation text | One signal ID per severity tier. |
 
 ---
 
-## 16. Open Items
-
-Cross-page decisions this guide depends on, unresolved at time of writing.
-
-| Item | Detail |
-|------|--------|
-| **Canonical `HarmCategory` value** | This page uses `adult_content` throughout (category, class names, `moduleId`). [Home](#) uses `adult`. Risk Scoring §15 tracks this as open. Do not rename here until the enum is published; the change touches the manifest, the taxonomy table, and `execute()`. |
-| **Module registration API** | `aegis.modules.register()` / `.enable()` is assumed by this page but is not part of the documented SDK surface, which is `new Aegis({ apiKey })` and `aegis.start()`. Confirm whether registration hangs off the client instance, off a `ModuleRegistry` passed at init, or off a build-time step. |
-| **`riskScoring` config key** | Used in §13. Risk Scoring §15 flags that the root config object is confirmed only for `detection` and `creativeExtraction`. |
-| **Action normalization table** | §9.3 assumes legacy `warn`/`mask` are rewritten on load. Unconfirmed against the registry. |
-
----
 
 ## See Also
 
 - [**Risk Scoring Framework**](https://github.com/AEGIS-INFRA/.github/wiki/Risk-Scoring-Framework): the engine contract this module satisfies
-- [**Ad Creative Extraction**](https://github.com/AEGIS-INFRA/.github/wiki/Ad-Creative-Extraction): produces the `CreativeSnapshot` behind the `SignalBundle` modules consume
+- [**Ad Creative Extraction**](https://github.com/AEGIS-INFRA/.github/wiki/Ad-Creative-Extraction): produces the `CreativeSnapshot` behind the `SignalBundle`
 - [**Configuration**](https://github.com/AEGIS-INFRA/.github/wiki/Configuration): `riskScoring.modules.*` and profiles
 - [**Policy & Decisions**](https://github.com/AEGIS-INFRA/.github/wiki/Policy-Aware-Engine): threshold tables and binding actions
 - [**Home**](https://github.com/AEGIS-INFRA/.github/wiki/Home)
-
-**Project resources**
-
-- Source & issues: `https://github.com/AEGIS-INFRA/aegis-core`
-- Wiki: `https://github.com/AEGIS-INFRA/.github/wiki`
