@@ -34,12 +34,22 @@ Downstream── PolicyEngine           → binding Decision (enforcement, overr
 
 ## 1. Design Goals
 
+### 1.1 Properties
+
 - **Local-first privacy.** All inference runs on-device. Nothing about the creative or the user's browsing leaves the machine for scoring.
 - **Model agnosticism.** A module can use ONNX, TensorFlow.js, transformers.js, a rule engine, or any mix. The engine never learns which.
 - **Extensibility over harm categories.** New categories are added by registering a module, without changing the pipeline.
 - **Graceful degradation.** Memory limits, missing acceleration, load failures, and timeouts don't crash the host. The assessment always completes, possibly at reduced confidence.
 
-Two browser constraints shape everything downstream: end-to-end P90 under 300 ms, and no more than ~5 ms of main-thread block per scan. Both are targets to tune against.
+### 1.2 Evaluation Goals
+
+| Goal | Target | Why |
+|---|---|---|
+| Per-category precision, high-risk | ≥ 95% | Acting on legitimate content is the visible failure. |
+| Per-category recall, high-risk | ≥ 96% | Set above the 90% product goal so end-to-end clears it after extraction loss. |
+| Calibration (ECE) | ≤ 0.05 per module | Fusion averages raw probabilities and bands assume they mean something. A miscalibrated module corrupts every score in its category, and the engine cannot detect it. |
+| Latency | text ≤ 250 ms, image-assisted ≤ 1.5 s per unit | |
+| On-device footprint | ≤ 30 MB active model set | Enforced across the enabled set, not per module. |
 
 ---
 
