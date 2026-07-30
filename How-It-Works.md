@@ -254,7 +254,7 @@ The profile maps each risk level to a recommended action, which the protection l
 
 Resolution order matters. **Blocked categories are checked first**, so an organization-mandated block cannot be bypassed by a local allowlist. The **allowlist** is checked second: a trusted source resolves to `allow` without further evaluation. User-level **overrides**, such as a show-once choice, are bounded and cannot lift a `critical` or enterprise-blocked decision.
 
-**Read more:** [**Policy-Aware Engine**](https://github.com/AEGIS-INFRA/.github/wiki/Policy-Aware-Engine) covers threshold tables, the `Decision` contract, configuration precedence, remote enterprise policy, and worked examples.
+**Read more:** [**Policy-Aware Engine**](https://github.com/AEGIS-INFRA/.github/wiki/Policy‐Aware-Engine) covers threshold tables, the `Decision` contract, configuration precedence, remote enterprise policy, and worked examples.
 
 ---
 
