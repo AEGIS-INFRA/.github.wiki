@@ -242,7 +242,7 @@ The long-term vision is for AEGIS to become the trusted safety infrastructure la
 - **Leave legitimate advertising alone.** Under 0.5% of safe creatives affected by any enforcement action.
 - **Stay invisible.** Under 300 ms added to first render, no user-perceptible jank.
 - **Fit consumer hardware.** Under 30 MB of on-device models.
-- **Never phone home by default.** Zero creative content or browsing history leaving the device under default configuration, verifiable by network inspection.
+- **Verifiable privacy.** Zero creative content or browsing history leaving the device under default configuration, verifiable by network inspection.
 - **Explain every action.** 100% of non-`allow` decisions carry a human-readable reason.
 
 ## 9. Learn More
