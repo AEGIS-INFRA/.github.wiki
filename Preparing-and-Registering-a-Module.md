@@ -263,7 +263,7 @@ Compute digests as the **last** release step, after the final model. A hash comm
 
 Sign the bundle with ECDSA P-256. Nothing executes before the signature verifies.
 
-> `recommendedActions` uses AEGIS canonical actions (`label`, `blur`, `block`). Manifests authored with legacy whitepaper actions (`warn`, `mask`) are normalized on load. **TODO: confirm the normalization table.**
+> `recommendedActions` uses AEGIS canonical actions (`label`, `blur`, `block`). Manifests authored with legacy actions (`warn`, `mask`) are normalized on load. 
 
 ---
 
