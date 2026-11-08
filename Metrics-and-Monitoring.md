@@ -401,8 +401,7 @@ Suggested starting alerts:
 
 > Links are placeholders — update with real wiki URLs.
 
-- **How It Works** — where these events originate → `[[How-It-Works]]`
-- **Configuration** — `aegis.metrics.*` and performance properties → `[[Configuration]]`
-- **How To Use** — `onMetrics()` and protection levels → `[[How-To-Use]]`
-- **Privacy & Local-First Design** — full privacy model → `[[Privacy]]`
-- **Home** — project overview → `[[Home]]`
+- [**How It Works**](https://github.com/AEGIS-INFRA/.github/wiki/How-It-Works) — where these events originate
+- [**Configuration**](https://github.com/AEGIS-INFRA/.github/wiki/Configuration) — `aegis.metrics.*` and performance properties
+- [**How To Use**](https://github.com/AEGIS-INFRA/.github/wiki/How-To-Use) — `onMetrics()` and protection levels
+- [**Home**](https://github.com/AEGIS-INFRA/.github/wiki/Home) — project overview
