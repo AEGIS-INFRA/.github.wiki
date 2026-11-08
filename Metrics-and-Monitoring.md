@@ -399,8 +399,6 @@ Suggested starting alerts:
 
 ## See Also
 
-> Links are placeholders — update with real wiki URLs.
-
 - [**How It Works**](https://github.com/AEGIS-INFRA/.github/wiki/How-It-Works) — where these events originate
 - [**Configuration**](https://github.com/AEGIS-INFRA/.github/wiki/Configuration) — `aegis.metrics.*` and performance properties
 - [**How To Use**](https://github.com/AEGIS-INFRA/.github/wiki/How-To-Use) — `onMetrics()` and protection levels
