@@ -80,7 +80,7 @@ aegis.onMetrics((event) => {
 | `aegis.error` | A non-fatal error occurred. | `code`, `component`, `severity` |
 | `aegis.performance.latency` | Per-scan timing breakdown. | `total`, `extraction`, `image`, `policy`, `modelLoad` |
 
-> `escalate` and `report` outcomes are reported under `aegis.policy.evaluated` (with `action: "escalate"` / `"report"`) plus routing-success fields; there is no separate `aegis.action.escalated` event in v1. **TODO: confirm whether dedicated escalate/report events are needed.**
+> `escalate` and `report` outcomes are reported under `aegis.policy.evaluated` (with `action: "escalate"` / `"report"`) plus routing-success fields; there is no separate `aegis.action.escalated` event in v1. 
 
 ---
 
@@ -223,7 +223,7 @@ const aegis = AegisClient.init({
 });
 ```
 
-> **Consent gate.** If you ever set `includeContent: true`, you are responsible for obtaining and recording consent and for honoring withdrawal. For minors, prefer never enabling it. **TODO: link the consent/DPA guidance page once published.**
+> **Consent gate.** If you ever set `includeContent: true`, you are responsible for obtaining and recording consent and for honoring withdrawal. For minors, prefer never enabling it. 
 
 `sampleRate` reduces volume (and exposure) by emitting only a fraction of events; lower it in privacy-sensitive deployments.
 
@@ -392,8 +392,6 @@ Suggested starting alerts:
 | Override-to-block ratio rising | Likely over-blocking (precision drop). |
 | Quarantined-module spike | Bad model update or tampering. |
 | `low`-confidence share rising | Model coverage gap for current traffic. |
-
-> **TODO:** Finalize the metric key namespace, the remote sink schema, and the alert default thresholds in coordination with the SDK release.
 
 ---
 
