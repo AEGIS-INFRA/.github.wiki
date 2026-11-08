@@ -46,7 +46,7 @@ AEGIS is designed to be **embedded, not hosted**. The default path runs analysis
 
 ## 2. The Problem
 
-Illegal, deceptive, and harmful online advertising is growing quickly across the web and the mobile ecosystem. The categories are familiar: exploitative or pornographic content, scam investments and financial fraud, phishing and malware campaigns, fake health and "miracle cure" products, counterfeit goods, gambling-style reward loops, and a rising tide of AI-generated ads engineered to look completely legitimate.
+Illegal, deceptive, and harmful online advertising is growing quickly across the web and the mobile ecosystem. The categories are familiar: exploitative or pornographic content, scam investments and financial fraud, phishing and malware campaigns, fake health and "miracle cure" products, counterfeit goods, gambling reward loops, and a rising tide of AI-generated ads engineered to look completely legitimate.
 
 ### The open-web safety gap
 
